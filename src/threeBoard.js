@@ -4,7 +4,8 @@ import * as THREE from 'three';
 
 export function create3DBoard(container, onSquareClick) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x10131c);
+  scene.background = new THREE.Color(0x090d16);
+  scene.fog = new THREE.Fog(0x090d16, 17, 30);
 
   const camera = new THREE.PerspectiveCamera(
     40,
@@ -20,7 +21,9 @@ export function create3DBoard(container, onSquareClick) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2;
+  renderer.toneMappingExposure = 1.12;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setSize(container.clientWidth, container.clientHeight);
 
   container.innerHTML = '';
@@ -36,45 +39,122 @@ export function create3DBoard(container, onSquareClick) {
   controls.target.set(0, 0, 0);
   controls.update();
 
-  // LIGHTING
-  scene.add(new THREE.AmbientLight(0xffffff, 1.8));
+  // CINEMATIC LIGHTING
+  scene.add(new THREE.HemisphereLight(0xe6edff, 0x392719, 1.35));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.38));
 
-  const light = new THREE.DirectionalLight(0xffffff, 2.5);
-  light.position.set(5, 10, 5);
-  scene.add(light);
+  const keyLight = new THREE.DirectionalLight(0xffedcf, 3.2);
+  keyLight.position.set(5, 11, 6);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.camera.left = -7;
+  keyLight.shadow.camera.right = 7;
+  keyLight.shadow.camera.top = 7;
+  keyLight.shadow.camera.bottom = -7;
+  keyLight.shadow.camera.near = 0.5;
+  keyLight.shadow.camera.far = 25;
+  keyLight.shadow.bias = -0.00025;
+  keyLight.shadow.normalBias = 0.025;
+  scene.add(keyLight);
 
-  const fillLight = new THREE.PointLight(0xd6ad75, 35, 30);
-  fillLight.position.set(-5, 6, -4);
-  scene.add(fillLight);
+  const warmRim = new THREE.PointLight(0xd6a45c, 42, 24);
+  warmRim.position.set(-5, 5, -4);
+  scene.add(warmRim);
+
+  const coolFill = new THREE.PointLight(0x8ca9d8, 24, 22);
+  coolFill.position.set(5, 3, -5);
+  scene.add(coolFill);
+
+  // DARK STUDIO FLOOR
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.MeshStandardMaterial({
+      color: 0x090d16,
+      roughness: 0.82,
+      metalness: 0.08
+    })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.46;
+  floor.receiveShadow = true;
+  scene.add(floor);
 
   // BOARD
   const boardGroup = new THREE.Group();
   scene.add(boardGroup);
 
+  // SOLID WALNUT FOUNDATION
+  const boardBase = new THREE.Mesh(
+    new THREE.BoxGeometry(8.48, 0.34, 8.48),
+    new THREE.MeshStandardMaterial({
+      color: 0x24150f,
+      roughness: 0.3,
+      metalness: 0.18
+    })
+  );
+  boardBase.position.y = -0.25;
+  boardBase.castShadow = true;
+  boardBase.receiveShadow = true;
+  boardGroup.add(boardBase);
+
+  // GOLD INLAY
+  const trimMaterial = new THREE.MeshStandardMaterial({
+    color: 0xb8893e,
+    metalness: 0.82,
+    roughness: 0.24
+  });
+
+  const trimParts = [
+    [8.58, 0.035, 0.045, 0, -0.075, -4.27],
+    [8.58, 0.035, 0.045, 0, -0.075, 4.27],
+    [0.045, 0.035, 8.58, -4.27, -0.075, 0],
+    [0.045, 0.035, 8.58, 4.27, -0.075, 0]
+  ];
+
+  trimParts.forEach(([w, h, d, x, y, z]) => {
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      trimMaterial
+    );
+    trim.position.set(x, y, z);
+    trim.castShadow = true;
+    boardGroup.add(trim);
+  });
+
   const squares = [];
   const pieceGroup = new THREE.Group();
   scene.add(pieceGroup);
+  let pieceMap = new Map();
 
   const lightMaterial = new THREE.MeshStandardMaterial({
-    color: 0xe8d5b5,
-    roughness: 0.65
+    color: 0xf0dfc2,
+    roughness: 0.38,
+    metalness: 0.04
   });
 
   const darkMaterial = new THREE.MeshStandardMaterial({
-    color: 0x70452e,
-    roughness: 0.55
+    color: 0x56301f,
+    roughness: 0.32,
+    metalness: 0.08
   });
 
   const selectedMaterial = new THREE.MeshStandardMaterial({
-    color: 0xe6c34a,
-    roughness: 0.5
+    color: 0xf2c75c,
+    roughness: 0.3,
+    metalness: 0.22,
+    emissive: 0x5a3508,
+    emissiveIntensity: 0.18
   });
 
   const possibleMaterial = new THREE.MeshStandardMaterial({
-    color: 0x72a66a,
-    roughness: 0.5
+    color: 0x4e987b,
+    roughness: 0.34,
+    metalness: 0.08,
+    emissive: 0x123c2a,
+    emissiveIntensity: 0.14
   });
 
+  // 64 CHESS SQUARES
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
       const geometry = new THREE.BoxGeometry(1, 0.16, 1);
@@ -85,6 +165,8 @@ export function create3DBoard(container, onSquareClick) {
 
       const square = new THREE.Mesh(geometry, material);
       square.position.set(col - 3.5, 0, row - 3.5);
+      square.castShadow = true;
+      square.receiveShadow = true;
 
       square.userData.square = 'abcdefgh'[col] + (8 - row);
 
@@ -95,21 +177,21 @@ export function create3DBoard(container, onSquareClick) {
 
   // PREMIUM PIECE MATERIALS
   const whiteMaterial = new THREE.MeshStandardMaterial({
-    color: 0xf4e8d0,
-    metalness: 0.18,
-    roughness: 0.25
+    color: 0xf5ead6,
+    metalness: 0.24,
+    roughness: 0.2
   });
 
   const blackMaterial = new THREE.MeshStandardMaterial({
-    color: 0x171a23,
-    metalness: 0.35,
-    roughness: 0.23
+    color: 0x111722,
+    metalness: 0.48,
+    roughness: 0.19
   });
 
   const goldMaterial = new THREE.MeshStandardMaterial({
-    color: 0xc99b43,
-    metalness: 0.8,
-    roughness: 0.23
+    color: 0xd6ad60,
+    metalness: 0.88,
+    roughness: 0.18
   });
 
   const jewelMaterial = new THREE.MeshStandardMaterial({
@@ -171,7 +253,7 @@ export function create3DBoard(container, onSquareClick) {
       return addMesh(geometry, mat, 0);
     }
 
-    // Shared decorative base
+    // SHARED DECORATIVE BASE
     cylinder(0.34, 0.39, 0.12, 0.13);
     cylinder(0.30, 0.34, 0.055, 0.218, goldMaterial);
     cylinder(0.28, 0.30, 0.09, 0.29);
@@ -196,10 +278,10 @@ export function create3DBoard(container, onSquareClick) {
       cylinder(0.23, 0.25, 0.10, 1.05, goldMaterial);
       cylinder(0.18, 0.23, 0.19, 1.18);
 
-      // Royal cross
+      // ROYAL CROSS
       cylinder(0.035, 0.035, 0.36, 1.45, goldMaterial, 20);
 
-      const crossBar = addMesh(
+      addMesh(
         new THREE.BoxGeometry(0.25, 0.055, 0.07),
         goldMaterial,
         1.48
@@ -227,7 +309,7 @@ export function create3DBoard(container, onSquareClick) {
       cylinder(0.24, 0.25, 0.09, 1.05, goldMaterial);
       sphere(0.19, 1.17);
 
-      // Queen crown points
+      // QUEEN CROWN POINTS
       for (let i = 0; i < 8; i++) {
         const angle = (i / 8) * Math.PI * 2;
 
@@ -264,7 +346,7 @@ export function create3DBoard(container, onSquareClick) {
       cylinder(0.29, 0.25, 0.10, 1.02, goldMaterial);
       cylinder(0.29, 0.29, 0.12, 1.13);
 
-      // Castle battlements
+      // CASTLE BATTLEMENTS
       for (let i = 0; i < 8; i++) {
         const angle = (i / 8) * Math.PI * 2;
 
@@ -299,17 +381,17 @@ export function create3DBoard(container, onSquareClick) {
 
       sphere(0.19, 1.03);
 
-      const mitre = addMesh(
+      addMesh(
         new THREE.ConeGeometry(0.19, 0.38, 32),
         material,
         1.29
       );
 
-      // Bishop tip
+      // BISHOP TIP
       sphere(0.045, 1.49, goldMaterial);
     }
 
-    // KNIGHT - sculpted horse profile
+    // KNIGHT
     else if (type === 'n') {
       lathe([
         [0.27, 0.34],
@@ -321,7 +403,7 @@ export function create3DBoard(container, onSquareClick) {
 
       ring(0.23, 0.023, 0.48);
 
-      // Horse silhouette using a curved 2D shape
+      // HORSE SILHOUETTE
       const shape = new THREE.Shape();
 
       shape.moveTo(-0.20, 0);
@@ -348,7 +430,7 @@ export function create3DBoard(container, onSquareClick) {
       horse.position.x = 0.015;
       horse.rotation.y = Math.PI;
 
-      // Eye
+      // EYE
       sphere(0.025, 1.22, goldMaterial, -0.12, -0.085);
     }
 
@@ -371,28 +453,157 @@ export function create3DBoard(container, onSquareClick) {
     group.userData.square = squareName;
 
     pieceGroup.add(group);
+return group;
   }
 
   // UPDATE CHESSBOARD
-  function updateBoard(board, selectedSquare, legalMoves) {
-    pieceGroup.clear();
+  function resetBoard(board, selectedSquare, legalMoves) {
+  // Remove every existing and animated piece
+  pieceGroup.clear();
+
+  // Clear the piece tracker
+  pieceMap.clear();
+
+  // Rebuild all pieces from the current chess position
+  updateBoard(board, selectedSquare, legalMoves);
+}
+  
+  // UPDATE CHESSBOARD WITH SMOOTH PIECE ANIMATIONS
+  function updateBoard(board, selectedSquare, legalMoves, moveAnimations = []) {
+    const nextPieceMap = new Map();
+    const matchedOldPieces = new Set();
+    const oldPieces = [...pieceMap.entries()];
+
+    const now = performance.now();
+    const moveDuration = 320;
+    // Match exact pieces to their destination squares.
+const preferredSources = new Map();
+
+moveAnimations.forEach(move => {
+  preferredSources.set(move.to, move.from);
+});
 
     board.forEach((row, rowIndex) => {
       row.forEach((piece, colIndex) => {
         if (!piece) return;
 
         const square = 'abcdefgh'[colIndex] + (8 - rowIndex);
+        const targetX = colIndex - 3.5;
+        const targetZ = rowIndex - 3.5;
 
-        createPiece(
-          piece.type,
-          piece.color,
-          colIndex - 3.5,
-          rowIndex - 3.5,
-          square
-        );
+        // Keep a piece if it has not moved
+        const existing = pieceMap.get(square);
+
+        if (
+          existing &&
+          existing.userData.type === piece.type &&
+          existing.userData.color === piece.color
+        ) {
+          matchedOldPieces.add(square);
+          existing.userData.square = square;
+          nextPieceMap.set(square, existing);
+          return;
+        }
+
+        // Find a matching piece that moved from another square
+       // Prefer the exact source square supplied by chess.js.
+let bestMatch = null;
+
+const preferredSource = preferredSources.get(square);
+
+if (preferredSource) {
+  const sourceGroup = pieceMap.get(preferredSource);
+
+  if (
+    sourceGroup &&
+    !matchedOldPieces.has(preferredSource) &&
+    sourceGroup.userData.type === piece.type &&
+    sourceGroup.userData.color === piece.color
+  ) {
+    bestMatch = {
+      square: preferredSource,
+      group: sourceGroup
+    };
+  }
+}
+
+// Fall back to the existing nearest-piece matching.
+if (!bestMatch) {
+  let bestDistance = Infinity;
+
+  for (const [oldSquare, oldGroup] of oldPieces) {
+    if (matchedOldPieces.has(oldSquare)) continue;
+
+    if (
+      oldGroup.userData.type !== piece.type ||
+      oldGroup.userData.color !== piece.color
+    ) continue;
+
+    const dx = oldGroup.position.x - targetX;
+    const dz = oldGroup.position.z - targetZ;
+    const distance = dx * dx + dz * dz;
+
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestMatch = {
+        square: oldSquare,
+        group: oldGroup
+      };
+    }
+  }
+}
+
+        let group;
+
+        if (bestMatch) {
+          group = bestMatch.group;
+          matchedOldPieces.add(bestMatch.square);
+
+          group.userData.square = square;
+          group.userData.animation = {
+            type: 'move',
+            startX: group.position.x,
+            startZ: group.position.z,
+            targetX,
+            targetZ,
+            startTime: now,
+            duration: moveDuration
+          };
+        } else {
+          // Create a new piece when no matching piece exists
+          group = createPiece(
+            piece.type,
+            piece.color,
+            targetX,
+            targetZ,
+            square
+          );
+
+          group.userData.type = piece.type;
+          group.userData.color = piece.color;
+        }
+
+        nextPieceMap.set(square, group);
       });
     });
 
+    // Animate captured or removed pieces away
+    for (const [oldSquare, group] of oldPieces) {
+      if (matchedOldPieces.has(oldSquare)) continue;
+
+      group.userData.square = null;
+      group.userData.animation = {
+        type: 'remove',
+        startTime: now,
+        duration: 220,
+        startY: group.position.y,
+        startScale: group.scale.x
+      };
+    }
+
+    pieceMap = nextPieceMap;
+
+    // Update square highlights
     squares.forEach(square => {
       const name = square.userData.square;
       const isSelected = name === selectedSquare;
@@ -407,6 +618,61 @@ export function create3DBoard(container, onSquareClick) {
               : darkMaterial);
     });
   }
+
+  // UPDATE PIECE ANIMATIONS EVERY FRAME
+  function updatePieceAnimations() {
+    const now = performance.now();
+
+    pieceGroup.children.slice().forEach(group => {
+      const animation = group.userData.animation;
+      if (!animation) return;
+
+      const progress = Math.min(
+        (now - animation.startTime) / animation.duration,
+        1
+      );
+
+      // Smooth easing
+      const eased = progress * progress * (3 - 2 * progress);
+
+      if (animation.type === 'move') {
+        group.position.x =
+          animation.startX +
+          (animation.targetX - animation.startX) * eased;
+
+        group.position.z =
+          animation.startZ +
+          (animation.targetZ - animation.startZ) * eased;
+
+        // Small upward arc during movement
+        group.position.y = Math.sin(progress * Math.PI) * 0.32;
+
+        if (progress >= 1) {
+          group.position.set(
+            animation.targetX,
+            0,
+            animation.targetZ
+          );
+
+          delete group.userData.animation;
+        }
+      }
+
+      if (animation.type === 'remove') {
+        group.position.y =
+          animation.startY - eased * 0.65;
+
+        const scale = animation.startScale * (1 - eased);
+        group.scale.setScalar(Math.max(0, scale));
+
+        if (progress >= 1) {
+          pieceGroup.remove(group);
+          delete group.userData.animation;
+        }
+      }
+    });
+  }
+
 
   // CLICK DETECTION
   const raycaster = new THREE.Raycaster();
@@ -439,11 +705,14 @@ export function create3DBoard(container, onSquareClick) {
   });
 
   // ANIMATION
-  function animate() {
-    requestAnimationFrame(animate);
-    controls.update();
-    renderer.render(scene, camera);
-  }
+    function animate() {
+  requestAnimationFrame(animate);
+
+  updatePieceAnimations();
+
+  controls.update();
+  renderer.render(scene, camera);
+}
 
   animate();
 
@@ -461,5 +730,6 @@ export function create3DBoard(container, onSquareClick) {
 
   resizeObserver.observe(container);
 
-  return { updateBoard };
+  return { updateBoard, resetBoard };
+ 
 }
