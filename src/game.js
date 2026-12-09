@@ -4,6 +4,66 @@ import { create3DBoard } from './threeBoard.js';
 import { getBestMove, stopEngine } from './engine.js';
 
 const chess = new Chess();
+let soundEnabled = true;
+let audioContext = null;
+
+function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.12) {
+  if (!soundEnabled) return;
+
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+
+    if (!audioContext) {
+      audioContext = new AudioContextClass();
+    }
+
+    if (audioContext.state === 'suspended') {
+      audioContext.resume();
+    }
+
+    const oscillator = audioContext.createOscillator();
+    const gain = audioContext.createGain();
+
+    oscillator.type = type;
+    oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+
+    gain.gain.setValueAtTime(volume, audioContext.currentTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.001,
+      audioContext.currentTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(audioContext.destination);
+
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + duration);
+  } catch (error) {
+    console.warn('Sound playback unavailable:', error);
+  }
+}
+
+function playMoveSound(move, chess) {
+  if (!move || !soundEnabled) return;
+
+  if (chess.isCheckmate()) {
+    playTone(523, 0.2, 'triangle');
+    setTimeout(() => playTone(659, 0.2, 'triangle'), 180);
+    setTimeout(() => playTone(784, 0.4, 'triangle'), 360);
+  } else if (chess.isCheck()) {
+    playTone(880, 0.2, 'square', 0.08);
+  } else if (move.flags.includes('k') || move.flags.includes('q')) {
+    playTone(440, 0.12, 'triangle');
+    setTimeout(() => playTone(660, 0.16, 'triangle'), 100);
+  } else if (move.flags.includes('p')) {
+    playTone(660, 0.18, 'triangle');
+  } else if (move.captured) {
+    playTone(180, 0.16, 'sawtooth', 0.09);
+  } else {
+    playTone(420, 0.09, 'sine');
+  }
+}
 
 let selectedSquare = null;
 let legalMoves = [];
@@ -58,9 +118,10 @@ export function mountChessGame(container) {
       <div class="three-board-container" id="three-board"></div>
 
       <div class="game-controls">
-        <button id="undo-btn">↶ UNDO MOVE</button>
-        <button id="restart-btn">⟳ RESTART GAME</button>
-      </div>
+  <button id="undo-btn">↶ UNDO MOVE</button>
+  <button id="restart-btn">⟳ RESTART GAME</button>
+  <button id="sound-btn">🔊 SOUND ON</button>
+</div>
 
       <div class="history-section">
         <h3>MOVE HISTORY</h3>
@@ -76,6 +137,22 @@ export function mountChessGame(container) {
   const levelSelect = container.querySelector('#ai-level');
   const colorSelect = container.querySelector('#player-color');
   const undoButton = container.querySelector('#undo-btn');
+  const soundButton = container.querySelector('#sound-btn');
+
+soundEnabled = true;
+soundButton.textContent = '🔊 SOUND ON';
+
+soundButton.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+
+  soundButton.textContent = soundEnabled
+    ? '🔊 SOUND ON'
+    : '🔇 SOUND OFF';
+
+  if (soundEnabled && audioContext?.state === 'suspended') {
+    audioContext.resume();
+  }
+});
 
   const threeBoard = create3DBoard(
     threeContainer,
@@ -193,11 +270,12 @@ export function mountChessGame(container) {
         promotion: bestMove[4] || 'q'
       });
 
-      if (move) {
-        aiThinking = false;
-        renderBoard(getAnimationMoves(move));
-        updateStatus();
-      }
+    if (move) {
+  aiThinking = false;
+  playMoveSound(move, chess);
+  renderBoard(getAnimationMoves(move));
+  updateStatus();
+}
     } catch (error) {
       console.error('Stockfish error:', error);
 
@@ -230,6 +308,7 @@ export function mountChessGame(container) {
         to: square,
         promotion: 'q'
       });
+      playMoveSound(move, chess);
 
       selectedSquare = null;
       legalMoves = [];
