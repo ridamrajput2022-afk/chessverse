@@ -1,6 +1,7 @@
-
+import { mountGenZGame } from './genz.js';
 import './style.css';
 import { mountChessGame } from './game.js';
+
 
 document.querySelector('#app').innerHTML = `
   <header class="navbar">
@@ -80,7 +81,63 @@ document.querySelector('#app').innerHTML = `
   </footer>
 `;
 
+
 const gameSection = document.querySelector('#game-section');
+
+let activeGame = null;
+
+function openGame(mode) {
+  document.body.classList.add('playing');
+  gameSection.innerHTML = '';
+
+  const topbar = document.createElement('div');
+  topbar.className = 'arena-topbar';
+
+  topbar.innerHTML = `
+    <a class="arena-logo" href="#">CHESS<span>VERSE</span></a>
+    <div class="arena-label">
+      ${mode === 'genz' ? 'GEN-Z ARENA' : 'CLASSIC ARENA'}
+    </div>
+    <button class="back-button" id="back-to-modes">
+      ← BACK TO MODES
+    </button>
+  `;
+
+  gameSection.appendChild(topbar);
+
+  const gameMount = document.createElement('div');
+  gameSection.appendChild(gameMount);
+
+  if (mode === 'genz') {
+    activeGame = mountGenZGame(gameMount);
+  } else {
+    mountChessGame(gameMount);
+  }
+
+  topbar.querySelector('#back-to-modes').addEventListener('click', () => {
+    activeGame?.destroy?.();
+    activeGame = null;
+
+    document.body.classList.remove('playing');
+    gameSection.innerHTML = '';
+
+    window.scrollTo({
+      top: 0,
+      behavior: 'smooth'
+    });
+  });
+
+  window.scrollTo(0, 0);
+}
+
+document.querySelector('#classic-btn').addEventListener('click', () => {
+  openGame('classic');
+});
+
+document.querySelector('#genz-btn').addEventListener('click', () => {
+  openGame('genz');
+});
+
 
 function openClassicMode() {
   // Show the dedicated chess arena.
@@ -118,5 +175,7 @@ function openClassicMode() {
 document.querySelector('#classic-btn').addEventListener('click', openClassicMode);
 
 document.querySelector('#genz-btn').addEventListener('click', () => {
-  alert('Gen-Z Mode is coming soon!');
+  document.querySelector('#genz-btn').addEventListener('click', () => {
+  openGame('genz');
+});
 });

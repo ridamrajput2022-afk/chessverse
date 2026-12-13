@@ -678,7 +678,7 @@ if (!bestMatch) {
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
-  renderer.domElement.addEventListener('click', event => {
+  const handleBoardClick = event => {
     const rect = renderer.domElement.getBoundingClientRect();
 
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -702,11 +702,15 @@ if (!bestMatch) {
         onSquareClick(object.userData.square);
       }
     }
-  });
+  };
+
+  renderer.domElement.addEventListener('click', handleBoardClick);
 
   // ANIMATION
-    function animate() {
-  requestAnimationFrame(animate);
+    let animationFrameId;
+
+function animate() {
+  animationFrameId = requestAnimationFrame(animate);
 
   updatePieceAnimations();
 
@@ -730,6 +734,24 @@ if (!bestMatch) {
 
   resizeObserver.observe(container);
 
-  return { updateBoard, resetBoard };
+  return {
+  updateBoard,
+  resetBoard,
+
+  destroy() {
+    cancelAnimationFrame(animationFrameId);
+    resizeObserver.disconnect();
+
+    renderer.domElement.removeEventListener(
+      'click',
+      handleBoardClick
+    );
+
+    controls.dispose();
+    renderer.dispose();
+
+    container.innerHTML = '';
+  }
+};
  
 }

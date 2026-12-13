@@ -822,3 +822,291 @@ body.playing .arena-topbar {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* =================================
+   CHESSVERSE - GEN-Z MODE
+================================= */
+
+.genz-game {
+  width: 100%;
+  max-width: 1250px;
+  margin: auto;
+  color: #f5f1e8;
+}
+
+.genz-header {
+  margin-bottom: 24px;
+}
+
+.genz-header h2 {
+  margin: 8px 0;
+  color: #d5a84f;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(23px, 4vw, 36px);
+}
+
+.genz-header p:not(.eyebrow) {
+  color: #aaa49a;
+}
+
+.genz-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 18px;
+  margin-bottom: 20px;
+  background: rgba(20, 22, 27, 0.9);
+  border: 1px solid rgba(213, 168, 79, 0.25);
+  border-radius: 12px;
+}
+
+.genz-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  color: #d6ad60;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.genz-settings select,
+.genz-settings input[type="file"] {
+  max-width: 190px;
+  padding: 9px;
+  color: #f5ead6;
+  background: #111722;
+  border: 1px solid #8e713e;
+  border-radius: 6px;
+}
+
+.genz-settings .gz-toggle {
+  flex-direction: row;
+  align-items: center;
+  color: #ddd3c0;
+  letter-spacing: 0;
+}
+
+.gz-toggle input {
+  accent-color: #d5a84f;
+}
+
+.genz-arena {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  grid-template-areas:
+    "black black"
+    "board history"
+    "white history";
+  gap: 15px 25px;
+  align-items: start;
+}
+
+.genz-player {
+  padding: 16px 20px;
+  background: linear-gradient(145deg, #1b1c1d, #101112);
+  border: 1px solid rgba(213, 168, 79, 0.25);
+  border-radius: 10px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+#gz-black-card {
+  grid-area: black;
+}
+
+#gz-white-card {
+  grid-area: white;
+}
+
+.genz-player.gz-active {
+  border-color: #d5a84f;
+  box-shadow: 0 0 20px rgba(213, 168, 79, 0.13);
+}
+
+.gz-player-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.gz-player-name > span {
+  font-size: 30px;
+}
+
+.gz-player-name strong,
+.gz-player-name small {
+  display: block;
+}
+
+.gz-player-name small {
+  margin-top: 4px;
+  color: #9d9689;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.gz-clock {
+  margin-top: 10px;
+  color: #f3d28d;
+  font-family: 'Orbitron', sans-serif;
+  font-size: clamp(28px, 4vw, 38px);
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.genz-board-area {
+  grid-area: board;
+  min-width: 0;
+}
+
+.gz-status {
+  padding: 13px;
+  margin-bottom: 12px;
+  text-align: center;
+  color: #e6c77f;
+  background: #171715;
+  border: 1px solid rgba(213, 168, 79, 0.25);
+  border-radius: 8px;
+  font-weight: 700;
+}
+
+.genz-board-area .three-board-container {
+  margin: 0 auto;
+  height: clamp(340px, 58vw, 620px);
+  max-width: 800px;
+}
+
+.gz-caption {
+  margin-top: 12px;
+  text-align: center;
+  color: #8f846d;
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+
+.genz-history-panel {
+  grid-area: history;
+  min-height: 250px;
+  max-height: 600px;
+  overflow-y: auto;
+  padding: 22px;
+  background: linear-gradient(145deg, #1b1c1d, #101112);
+  border: 1px solid rgba(213, 168, 79, 0.25);
+  border-radius: 10px;
+}
+
+.genz-history-panel h3 {
+  margin-bottom: 16px;
+  color: #d5a84f;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 15px;
+}
+
+#gz-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  color: #d4cbb9;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.gz-move {
+  padding: 4px 7px;
+  background: rgba(213, 168, 79, 0.09);
+  border-radius: 4px;
+}
+
+.gz-button {
+  width: 100%;
+  margin-top: 20px;
+  padding: 13px;
+  color: #111;
+  background: #d5a84f;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 800;
+  transition: 0.2s;
+}
+
+.gz-button:hover {
+  background: #f0c76c;
+  transform: translateY(-2px);
+}
+
+.genz-result {
+  display: none;
+}
+
+.genz-result:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.82);
+}
+
+.gz-result-card {
+  width: min(100%, 420px);
+  padding: 38px;
+  text-align: center;
+  background: #17191e;
+  border: 1px solid #b8893e;
+  border-radius: 15px;
+  box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6);
+}
+
+.gz-result-icon {
+  margin-bottom: 15px;
+  font-size: 55px;
+}
+
+.gz-result-card h2 {
+  margin: 12px 0;
+  color: #e4bd70;
+  font-family: 'Orbitron', sans-serif;
+}
+
+.gz-result-card p:not(.eyebrow) {
+  color: #c1b9aa;
+  line-height: 1.6;
+}
+
+@media (max-width: 850px) {
+  .genz-arena {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "black"
+      "board"
+      "white"
+      "history";
+  }
+
+  .genz-history-panel {
+    max-height: 300px;
+  }
+}
+
+@media (max-width: 500px) {
+  .genz-settings {
+    justify-content: stretch;
+  }
+
+  .genz-settings label {
+    width: 100%;
+  }
+
+  .genz-settings select,
+  .genz-settings input[type="file"] {
+    max-width: none;
+    width: 100%;
+  }
+
+  .genz-board-area .three-board-container {
+    height: 350px;
+  }
+}
