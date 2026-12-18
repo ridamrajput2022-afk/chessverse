@@ -23,6 +23,7 @@ export function mountGenZGame(container) {
 
   let soundEnabled = true;
   let memeEnabled = true;
+  let orientationLocked = false;
 
   const memeSounds = {
     start: new Audio('/sounds/game-start.mp3'),
@@ -34,6 +35,22 @@ export function mountGenZGame(container) {
     audio.preload = 'auto';
     audio.volume = 0.75;
   });
+
+  const pieceSymbols = {
+    p: '♟',
+    n: '♞',
+    b: '♝',
+    r: '♜',
+    q: '♛'
+  };
+
+  const pieceValues = {
+    p: 1,
+    n: 3,
+    b: 3,
+    r: 5,
+    q: 9
+  };
 
   container.innerHTML = `
     <div class="genz-game">
@@ -65,6 +82,28 @@ export function mountGenZGame(container) {
           </select>
         </label>
 
+        <label>
+          BOARD VIEW
+          <select id="gz-board-view">
+            <option value="3d">3D Board</option>
+            <option value="2d">2D Board</option>
+          </select>
+        </label>
+
+        <label>
+          ORIENTATION
+          <select id="gz-board-orientation">
+            <option value="auto">Auto</option>
+            <option value="white">White</option>
+            <option value="black">Black</option>
+          </select>
+        </label>
+
+        <label class="gz-toggle">
+          <input type="checkbox" id="gz-board-lock">
+          Lock orientation
+        </label>
+
         <label class="gz-toggle">
           <input type="checkbox" id="gz-sound" checked>
           Game sounds
@@ -92,7 +131,25 @@ export function mountGenZGame(container) {
           <div id="gz-status" class="gz-status">
             Your move. Make it count.
           </div>
-          <div id="gz-board" class="three-board-container"></div>
+
+          <div class="captured-display genz-captured">
+            <div class="captured-row">
+              <span class="captured-label">BLACK LOST:</span>
+              <span id="gz-black-captured">—</span>
+            </div>
+
+            <div id="gz-board" class="three-board-container"></div>
+
+            <div class="captured-row">
+              <span class="captured-label">WHITE LOST:</span>
+              <span id="gz-white-captured">—</span>
+            </div>
+
+            <div class="material-advantage" id="gz-material-advantage">
+              Material: Even
+            </div>
+          </div>
+
           <p class="gz-caption">CHESSVERSE · GEN-Z ARENA</p>
         </div>
 
@@ -135,6 +192,10 @@ export function mountGenZGame(container) {
   const status = $('#gz-status');
   const history = $('#gz-history');
   const result = $('#gz-result');
+
+  const boardViewSelect = $('#gz-board-view');
+  const orientationSelect = $('#gz-board-orientation');
+  const orientationLock = $('#gz-board-lock');
 
   function formatTime(milliseconds) {
     const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
@@ -236,7 +297,60 @@ export function mountGenZGame(container) {
     );
   }
 
+  function applyBoardOrientation(manual = false) {
+    const choice = orientationSelect.value;
+
+    if (choice === 'auto') {
+      if (orientationLocked && !manual) return;
+
+      board.setOrientation(
+        playerColor === 'b' ? 'black' : 'white'
+      );
+
+      return;
+    }
+
+    board.setOrientation(
+      choice === 'black' ? 'black' : 'white'
+    );
+  }
+
+  function updateCapturedPieces() {
+    const captured = { w: [], b: [] };
+
+    chess.history({ verbose: true }).forEach(move => {
+      if (move.captured) {
+        captured[move.color === 'w' ? 'b' : 'w'].push(move.captured);
+      }
+    });
+
+    $('#gz-black-captured').textContent =
+      captured.b.map(piece => pieceSymbols[piece]).join(' ') || '—';
+
+    $('#gz-white-captured').textContent =
+      captured.w.map(piece => pieceSymbols[piece]).join(' ') || '—';
+
+    const whiteScore = captured.b.reduce(
+      (total, piece) => total + pieceValues[piece], 0
+    );
+
+    const blackScore = captured.w.reduce(
+      (total, piece) => total + pieceValues[piece], 0
+    );
+
+    const advantage = whiteScore - blackScore;
+
+    $('#gz-material-advantage').textContent =
+      advantage === 0
+        ? 'Material: Even'
+        : advantage > 0
+          ? `White +${advantage}`
+          : `Black +${Math.abs(advantage)}`;
+  }
+
   function renderHistory() {
+    updateCapturedPieces();
+
     const moves = chess.history();
 
     history.innerHTML = moves.length
@@ -508,6 +622,8 @@ export function mountGenZGame(container) {
 
     board.resetBoard(chess.board(), null, []);
 
+    applyBoardOrientation();
+
     renderHistory();
     updateClocks();
 
@@ -522,6 +638,27 @@ export function mountGenZGame(container) {
       makeAIMove();
     }
   }
+
+  // BOARD CONTROLS
+
+  boardViewSelect.addEventListener('change', () => {
+    board.setViewMode(boardViewSelect.value);
+    renderBoard();
+  });
+
+  orientationSelect.addEventListener('change', () => {
+    applyBoardOrientation(true);
+  });
+
+  orientationLock.addEventListener('change', () => {
+    orientationLocked = orientationLock.checked;
+
+    board.setOrientationLock(orientationLocked);
+
+    if (!orientationLocked) {
+      applyBoardOrientation();
+    }
+  });
 
   $('#gz-color').addEventListener('change', event => {
     playerColor = event.target.value;
@@ -545,6 +682,9 @@ export function mountGenZGame(container) {
   $('#gz-again').addEventListener('click', resetMatch);
 
   board = create3DBoard($('#gz-board'), handleSquareClick);
+
+  board.setViewMode('3d');
+  applyBoardOrientation();
 
   resetMatch();
 

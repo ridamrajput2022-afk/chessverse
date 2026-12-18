@@ -4,6 +4,7 @@ import { create3DBoard } from './threeBoard.js';
 import { getBestMove, stopEngine } from './engine.js';
 
 const chess = new Chess();
+
 let soundEnabled = true;
 let audioContext = null;
 
@@ -74,6 +75,7 @@ let aiRequestId = 0;
 
 export function mountChessGame(container) {
   chess.reset();
+
   playerColor = 'w';
   selectedSquare = null;
   legalMoves = [];
@@ -89,39 +91,75 @@ export function mountChessGame(container) {
       </div>
 
       <div class="game-options">
-  <label for="game-mode">GAME MODE</label>
-  <select id="game-mode">
-    <option value="pvp">Local 2 Player</option>
-    <option value="computer">Play vs Computer</option>
-  </select>
+        <label for="game-mode">GAME MODE</label>
+        <select id="game-mode">
+          <option value="pvp">Local 2 Player</option>
+          <option value="computer">Play vs Computer</option>
+        </select>
 
-  <label for="player-color">YOUR COLOR</label>
-  <select id="player-color">
-    <option value="w">White</option>
-    <option value="b">Black</option>
-  </select>
+        <label for="player-color">YOUR COLOR</label>
+        <select id="player-color">
+          <option value="w">White</option>
+          <option value="b">Black</option>
+        </select>
 
-  <label for="ai-level">AI DIFFICULTY</label>
-  <select id="ai-level">
-    <option value="1">Level 1 - Beginner</option>
-    <option value="2">Level 2 - Easy</option>
-    <option value="3" selected>Level 3 - Medium</option>
-    <option value="4">Level 4 - Hard</option>
-    <option value="5">Level 5 - Grandmaster</option>
-  </select>
-</div>
+        <label for="ai-level">AI DIFFICULTY</label>
+        <select id="ai-level">
+          <option value="1">Level 1 - Beginner</option>
+          <option value="2">Level 2 - Easy</option>
+          <option value="3" selected>Level 3 - Medium</option>
+          <option value="4">Level 4 - Hard</option>
+          <option value="5">Level 5 - Grandmaster</option>
+        </select>
+      </div>
+
+      <div class="board-settings">
+        <label for="board-view">BOARD VIEW</label>
+        <select id="board-view">
+          <option value="3d">3D Board</option>
+          <option value="2d">2D Board</option>
+        </select>
+
+        <label for="board-orientation">ORIENTATION</label>
+        <select id="board-orientation">
+          <option value="auto">Auto</option>
+          <option value="white">White</option>
+          <option value="black">Black</option>
+        </select>
+
+        <label class="board-lock-label">
+          <input type="checkbox" id="board-lock">
+          Lock orientation
+        </label>
+      </div>
 
       <div class="game-status" id="game-status">
         White's turn
       </div>
 
-      <div class="three-board-container" id="three-board"></div>
+      <div class="captured-display">
+        <div class="captured-row">
+          <span class="captured-label">BLACK LOST:</span>
+          <span id="black-captured">—</span>
+        </div>
+
+        <div class="three-board-container" id="three-board"></div>
+
+        <div class="captured-row">
+          <span class="captured-label">WHITE LOST:</span>
+          <span id="white-captured">—</span>
+        </div>
+
+        <div class="material-advantage" id="material-advantage">
+          Material: Even
+        </div>
+      </div>
 
       <div class="game-controls">
-  <button id="undo-btn">↶ UNDO MOVE</button>
-  <button id="restart-btn">⟳ RESTART GAME</button>
-  <button id="sound-btn">🔊 SOUND ON</button>
-</div>
+        <button id="undo-btn">↶ UNDO MOVE</button>
+        <button id="restart-btn">⟳ RESTART GAME</button>
+        <button id="sound-btn">🔊 SOUND ON</button>
+      </div>
 
       <div class="history-section">
         <h3>MOVE HISTORY</h3>
@@ -133,31 +171,130 @@ export function mountChessGame(container) {
   const statusElement = container.querySelector('#game-status');
   const historyElement = container.querySelector('#move-history');
   const threeContainer = container.querySelector('#three-board');
+
   const modeSelect = container.querySelector('#game-mode');
   const levelSelect = container.querySelector('#ai-level');
   const colorSelect = container.querySelector('#player-color');
+
   const undoButton = container.querySelector('#undo-btn');
   const soundButton = container.querySelector('#sound-btn');
 
-soundEnabled = true;
-soundButton.textContent = '🔊 SOUND ON';
+  const boardViewSelect = container.querySelector('#board-view');
+  const orientationSelect = container.querySelector('#board-orientation');
+  const orientationLock = container.querySelector('#board-lock');
 
-soundButton.addEventListener('click', () => {
-  soundEnabled = !soundEnabled;
+  let orientationLocked = false;
 
-  soundButton.textContent = soundEnabled
-    ? '🔊 SOUND ON'
-    : '🔇 SOUND OFF';
+  soundEnabled = true;
+  soundButton.textContent = '🔊 SOUND ON';
 
-  if (soundEnabled && audioContext?.state === 'suspended') {
-    audioContext.resume();
-  }
-});
+  soundButton.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+
+    soundButton.textContent = soundEnabled
+      ? '🔊 SOUND ON'
+      : '🔇 SOUND OFF';
+
+    if (soundEnabled && audioContext?.state === 'suspended') {
+      audioContext.resume();
+    }
+  });
+
+  const pieceSymbols = {
+    p: '♟',
+    n: '♞',
+    b: '♝',
+    r: '♜',
+    q: '♛'
+  };
+
+  const pieceValues = {
+    p: 1,
+    n: 3,
+    b: 3,
+    r: 5,
+    q: 9
+  };
 
   const threeBoard = create3DBoard(
     threeContainer,
     handleSquareClick
   );
+
+  // BOARD VIEW AND ORIENTATION CONTROLS
+
+  function applyBoardOrientation(manual = false) {
+    const choice = orientationSelect.value;
+
+    if (choice === 'auto') {
+      if (orientationLocked && !manual) return;
+
+      const automaticColor =
+        gameMode === 'computer' ? playerColor : 'w';
+
+      threeBoard.setOrientation(
+        automaticColor === 'b' ? 'black' : 'white'
+      );
+
+      return;
+    }
+
+    threeBoard.setOrientation(
+      choice === 'black' ? 'black' : 'white'
+    );
+  }
+
+  boardViewSelect.addEventListener('change', () => {
+    threeBoard.setViewMode(boardViewSelect.value);
+    renderBoard();
+  });
+
+  orientationSelect.addEventListener('change', () => {
+    applyBoardOrientation(true);
+  });
+
+  orientationLock.addEventListener('change', () => {
+    orientationLocked = orientationLock.checked;
+
+    threeBoard.setOrientationLock(orientationLocked);
+
+    if (!orientationLocked) {
+      applyBoardOrientation();
+    }
+  });
+
+  function updateCapturedPieces() {
+    const captured = { w: [], b: [] };
+
+    chess.history({ verbose: true }).forEach(move => {
+      if (move.captured) {
+        captured[move.color === 'w' ? 'b' : 'w'].push(move.captured);
+      }
+    });
+
+    container.querySelector('#black-captured').textContent =
+      captured.b.map(piece => pieceSymbols[piece]).join(' ') || '—';
+
+    container.querySelector('#white-captured').textContent =
+      captured.w.map(piece => pieceSymbols[piece]).join(' ') || '—';
+
+    const whiteScore = captured.b.reduce(
+      (total, piece) => total + pieceValues[piece], 0
+    );
+
+    const blackScore = captured.w.reduce(
+      (total, piece) => total + pieceValues[piece], 0
+    );
+
+    const advantage = whiteScore - blackScore;
+
+    container.querySelector('#material-advantage').textContent =
+      advantage === 0
+        ? 'Material: Even'
+        : advantage > 0
+          ? `White +${advantage}`
+          : `Black +${Math.abs(advantage)}`;
+  }
 
   function renderBoard(moveAnimations = []) {
     threeBoard.updateBoard(
@@ -198,6 +335,8 @@ soundButton.addEventListener('click', () => {
   }
 
   function updateStatus() {
+    updateCapturedPieces();
+
     if (chess.isCheckmate()) {
       statusElement.textContent =
         `CHECKMATE! ${chess.turn() === 'w' ? 'Black' : 'White'} wins!`;
@@ -231,11 +370,11 @@ soundButton.addEventListener('click', () => {
 
   async function makeAIMove() {
     if (
-  gameMode !== 'computer' ||
-  chess.turn() === playerColor ||
-  chess.isGameOver() ||
-  aiThinking
-) return;
+      gameMode !== 'computer' ||
+      chess.turn() === playerColor ||
+      chess.isGameOver() ||
+      aiThinking
+    ) return;
 
     aiThinking = true;
     const requestId = ++aiRequestId;
@@ -255,10 +394,10 @@ soundButton.addEventListener('click', () => {
       if (requestId !== aiRequestId) return;
 
       if (
-  gameMode !== 'computer' ||
-  chess.turn() === playerColor ||
-  chess.isGameOver()
-) return;
+        gameMode !== 'computer' ||
+        chess.turn() === playerColor ||
+        chess.isGameOver()
+      ) return;
 
       if (!bestMove || bestMove === '(none)' || bestMove === '0000') {
         return;
@@ -270,12 +409,12 @@ soundButton.addEventListener('click', () => {
         promotion: bestMove[4] || 'q'
       });
 
-    if (move) {
-  aiThinking = false;
-  playMoveSound(move, chess);
-  renderBoard(getAnimationMoves(move));
-  updateStatus();
-}
+      if (move) {
+        aiThinking = false;
+        playMoveSound(move, chess);
+        renderBoard(getAnimationMoves(move));
+        updateStatus();
+      }
     } catch (error) {
       console.error('Stockfish error:', error);
 
@@ -293,7 +432,6 @@ soundButton.addEventListener('click', () => {
   function handleSquareClick(square) {
     if (chess.isGameOver() || aiThinking) return;
 
-    // In computer mode, the player controls White only.
     if (gameMode === 'computer' && chess.turn() !== playerColor) return;
 
     const piece = chess.get(square);
@@ -308,6 +446,7 @@ soundButton.addEventListener('click', () => {
         to: square,
         promotion: 'q'
       });
+
       playMoveSound(move, chess);
 
       selectedSquare = null;
@@ -338,58 +477,62 @@ soundButton.addEventListener('click', () => {
     }
   }
 
- modeSelect.addEventListener('change', () => {
-  aiRequestId++;
-  stopEngine();
+  modeSelect.addEventListener('change', () => {
+    aiRequestId++;
+    stopEngine();
 
-  gameMode = modeSelect.value;
-  playerColor = colorSelect.value;
-  aiThinking = false;
+    gameMode = modeSelect.value;
+    playerColor = colorSelect.value;
+    aiThinking = false;
 
-  chess.reset();
-  selectedSquare = null;
-  legalMoves = [];
+    chess.reset();
+    selectedSquare = null;
+    legalMoves = [];
 
-  threeBoard.resetBoard(
-    chess.board(),
-    selectedSquare,
-    legalMoves
-  );
+    applyBoardOrientation();
 
-  updateStatus();
+    threeBoard.resetBoard(
+      chess.board(),
+      selectedSquare,
+      legalMoves
+    );
 
-  if (gameMode === 'computer' && playerColor === 'b') {
-    makeAIMove();
-  }
-});
+    updateStatus();
 
-colorSelect.addEventListener('change', () => {
-  if (gameMode !== 'computer') return;
+    if (gameMode === 'computer' && playerColor === 'b') {
+      makeAIMove();
+    }
+  });
 
-  aiRequestId++;
-  stopEngine();
+  colorSelect.addEventListener('change', () => {
+    if (gameMode !== 'computer') return;
 
-  playerColor = colorSelect.value;
-  aiThinking = false;
+    aiRequestId++;
+    stopEngine();
 
-  chess.reset();
-  selectedSquare = null;
-  legalMoves = [];
+    playerColor = colorSelect.value;
+    aiThinking = false;
 
-  threeBoard.resetBoard(
-    chess.board(),
-    selectedSquare,
-    legalMoves
-  );
+    chess.reset();
+    selectedSquare = null;
+    legalMoves = [];
 
-  updateStatus();
+    applyBoardOrientation();
 
-  if (playerColor === 'b') {
-    makeAIMove();
-  }
-});
+    threeBoard.resetBoard(
+      chess.board(),
+      selectedSquare,
+      legalMoves
+    );
 
-  container.querySelector('#undo-btn').addEventListener('click', () => {
+    updateStatus();
+
+    if (playerColor === 'b') {
+      makeAIMove();
+    }
+  });
+
+  undoButton.addEventListener('click', () => {
     if (chess.history().length === 0 || aiThinking) return;
 
     const undoneMoves = [];
@@ -397,8 +540,6 @@ colorSelect.addEventListener('change', () => {
     const firstUndo = chess.undo();
     if (firstUndo) undoneMoves.push(firstUndo);
 
-    // In computer mode, undo the player's move too
-    // if the computer has already replied.
     if (
       gameMode === 'computer' &&
       chess.turn() === 'b' &&
@@ -435,8 +576,15 @@ colorSelect.addEventListener('change', () => {
     );
 
     updateStatus();
+
+    if (gameMode === 'computer' && playerColor === 'b') {
+      makeAIMove();
+    }
   });
 
+  // Initial board setup
+  threeBoard.setViewMode('3d');
+  applyBoardOrientation();
   renderBoard();
   updateStatus();
 }

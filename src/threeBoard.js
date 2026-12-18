@@ -3,15 +3,21 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import * as THREE from 'three';
 
 export function create3DBoard(container, onSquareClick) {
+  container.innerHTML = '';
+
+  // ==========================================
+  // SCENE AND CAMERA
+  // ==========================================
+
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x090d16);
   scene.fog = new THREE.Fog(0x090d16, 17, 30);
 
+  const width = container.clientWidth || 800;
+  const height = container.clientHeight || 550;
+
   const camera = new THREE.PerspectiveCamera(
-    40,
-    container.clientWidth / container.clientHeight,
-    0.1,
-    100
+    40, width / height, 0.1, 100
   );
 
   camera.position.set(6, 9, 10);
@@ -24,9 +30,8 @@ export function create3DBoard(container, onSquareClick) {
   renderer.toneMappingExposure = 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setSize(width, height);
 
-  container.innerHTML = '';
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -39,7 +44,10 @@ export function create3DBoard(container, onSquareClick) {
   controls.target.set(0, 0, 0);
   controls.update();
 
-  // CINEMATIC LIGHTING
+  // ==========================================
+  // LIGHTING
+  // ==========================================
+
   scene.add(new THREE.HemisphereLight(0xe6edff, 0x392719, 1.35));
   scene.add(new THREE.AmbientLight(0xffffff, 0.38));
 
@@ -65,7 +73,10 @@ export function create3DBoard(container, onSquareClick) {
   coolFill.position.set(5, 3, -5);
   scene.add(coolFill);
 
-  // DARK STUDIO FLOOR
+  // ==========================================
+  // FLOOR
+  // ==========================================
+
   const floor = new THREE.Mesh(
     new THREE.PlaneGeometry(200, 200),
     new THREE.MeshStandardMaterial({
@@ -74,16 +85,22 @@ export function create3DBoard(container, onSquareClick) {
       metalness: 0.08
     })
   );
+
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.46;
   floor.receiveShadow = true;
   scene.add(floor);
 
-  // BOARD
-  const boardGroup = new THREE.Group();
-  scene.add(boardGroup);
+  // ==========================================
+  // BOARD GROUPS
+  // ==========================================
 
-  // SOLID WALNUT FOUNDATION
+  const boardGroup = new THREE.Group();
+  const pieceGroup = new THREE.Group();
+
+  scene.add(boardGroup);
+  scene.add(pieceGroup);
+
   const boardBase = new THREE.Mesh(
     new THREE.BoxGeometry(8.48, 0.34, 8.48),
     new THREE.MeshStandardMaterial({
@@ -92,12 +109,12 @@ export function create3DBoard(container, onSquareClick) {
       metalness: 0.18
     })
   );
+
   boardBase.position.y = -0.25;
   boardBase.castShadow = true;
   boardBase.receiveShadow = true;
   boardGroup.add(boardBase);
 
-  // GOLD INLAY
   const trimMaterial = new THREE.MeshStandardMaterial({
     color: 0xb8893e,
     metalness: 0.82,
@@ -112,19 +129,19 @@ export function create3DBoard(container, onSquareClick) {
   ];
 
   trimParts.forEach(([w, h, d, x, y, z]) => {
-    const trim = new THREE.Mesh(
+    const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(w, h, d),
       trimMaterial
     );
-    trim.position.set(x, y, z);
-    trim.castShadow = true;
-    boardGroup.add(trim);
+
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    boardGroup.add(mesh);
   });
 
-  const squares = [];
-  const pieceGroup = new THREE.Group();
-  scene.add(pieceGroup);
-  let pieceMap = new Map();
+  // ==========================================
+  // BOARD SQUARE MATERIALS
+  // ==========================================
 
   const lightMaterial = new THREE.MeshStandardMaterial({
     color: 0xf0dfc2,
@@ -154,20 +171,19 @@ export function create3DBoard(container, onSquareClick) {
     emissiveIntensity: 0.14
   });
 
-  // 64 CHESS SQUARES
+  const squares = [];
+
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
-      const geometry = new THREE.BoxGeometry(1, 0.16, 1);
+      const square = new THREE.Mesh(
+        new THREE.BoxGeometry(1, 0.16, 1),
+        (row + col) % 2 === 0
+          ? lightMaterial
+          : darkMaterial
+      );
 
-      const material = (row + col) % 2 === 0
-        ? lightMaterial
-        : darkMaterial;
-
-      const square = new THREE.Mesh(geometry, material);
       square.position.set(col - 3.5, 0, row - 3.5);
-      square.castShadow = true;
       square.receiveShadow = true;
-
       square.userData.square = 'abcdefgh'[col] + (8 - row);
 
       boardGroup.add(square);
@@ -175,7 +191,10 @@ export function create3DBoard(container, onSquareClick) {
     }
   }
 
-  // PREMIUM PIECE MATERIALS
+  // ==========================================
+  // PIECE MATERIALS
+  // ==========================================
+
   const whiteMaterial = new THREE.MeshStandardMaterial({
     color: 0xf5ead6,
     metalness: 0.24,
@@ -200,13 +219,20 @@ export function create3DBoard(container, onSquareClick) {
     roughness: 0.18
   });
 
-  // PIECE BUILDING HELPERS
+  // ==========================================
+  // 3D PIECE CREATION
+  // ==========================================
+
   function createPiece(type, color, x, z, squareName) {
     const group = new THREE.Group();
 
     const material = color === 'w'
       ? whiteMaterial
       : blackMaterial;
+
+    group.userData.square = squareName;
+    group.userData.type = type;
+    group.userData.color = color;
 
     function addMesh(geometry, mat, y, px = 0, pz = 0) {
       const mesh = new THREE.Mesh(geometry, mat);
@@ -217,21 +243,19 @@ export function create3DBoard(container, onSquareClick) {
       return mesh;
     }
 
-    function cylinder(top, bottom, height, y, mat = material, segments = 40) {
+    function cylinder(top, bottom, h, y, mat = material) {
       return addMesh(
-        new THREE.CylinderGeometry(top, bottom, height, segments),
+        new THREE.CylinderGeometry(top, bottom, h, 40),
         mat,
         y
       );
     }
 
-    function sphere(radius, y, mat = material, px = 0, pz = 0) {
+    function sphere(radius, y, mat = material) {
       return addMesh(
         new THREE.SphereGeometry(radius, 32, 24),
         mat,
-        y,
-        px,
-        pz
+        y
       );
     }
 
@@ -241,33 +265,31 @@ export function create3DBoard(container, onSquareClick) {
         mat,
         y
       );
+
       mesh.rotation.x = Math.PI / 2;
       return mesh;
     }
 
     function lathe(points, mat = material) {
       const geometry = new THREE.LatheGeometry(
-        points.map(([radius, height]) => new THREE.Vector2(radius, height)),
+        points.map(([r, h]) => new THREE.Vector2(r, h)),
         48
       );
+
       return addMesh(geometry, mat, 0);
     }
 
-    // SHARED DECORATIVE BASE
+    // Common base
     cylinder(0.34, 0.39, 0.12, 0.13);
     cylinder(0.30, 0.34, 0.055, 0.218, goldMaterial);
     cylinder(0.28, 0.30, 0.09, 0.29);
     ring(0.29, 0.018, 0.34);
 
-    // KING
     if (type === 'k') {
       lathe([
-        [0.27, 0.34],
-        [0.25, 0.43],
-        [0.19, 0.55],
-        [0.15, 0.75],
-        [0.18, 0.85],
-        [0.24, 0.94],
+        [0.27, 0.34], [0.25, 0.43],
+        [0.19, 0.55], [0.15, 0.75],
+        [0.18, 0.85], [0.24, 0.94],
         [0.25, 1.00]
       ]);
 
@@ -277,9 +299,7 @@ export function create3DBoard(container, onSquareClick) {
 
       cylinder(0.23, 0.25, 0.10, 1.05, goldMaterial);
       cylinder(0.18, 0.23, 0.19, 1.18);
-
-      // ROYAL CROSS
-      cylinder(0.035, 0.035, 0.36, 1.45, goldMaterial, 20);
+      cylinder(0.035, 0.035, 0.36, 1.45, goldMaterial);
 
       addMesh(
         new THREE.BoxGeometry(0.25, 0.055, 0.07),
@@ -290,15 +310,11 @@ export function create3DBoard(container, onSquareClick) {
       sphere(0.055, 1.65, jewelMaterial);
     }
 
-    // QUEEN
     else if (type === 'q') {
       lathe([
-        [0.27, 0.34],
-        [0.24, 0.43],
-        [0.19, 0.56],
-        [0.14, 0.76],
-        [0.18, 0.85],
-        [0.24, 0.95],
+        [0.27, 0.34], [0.24, 0.43],
+        [0.19, 0.56], [0.14, 0.76],
+        [0.18, 0.85], [0.24, 0.95],
         [0.25, 1.00]
       ]);
 
@@ -309,7 +325,6 @@ export function create3DBoard(container, onSquareClick) {
       cylinder(0.24, 0.25, 0.09, 1.05, goldMaterial);
       sphere(0.19, 1.17);
 
-      // QUEEN CROWN POINTS
       for (let i = 0; i < 8; i++) {
         const angle = (i / 8) * Math.PI * 2;
 
@@ -330,13 +345,10 @@ export function create3DBoard(container, onSquareClick) {
       sphere(0.075, 1.40, jewelMaterial);
     }
 
-    // ROOK
     else if (type === 'r') {
       lathe([
-        [0.27, 0.34],
-        [0.25, 0.43],
-        [0.22, 0.51],
-        [0.22, 0.90],
+        [0.27, 0.34], [0.25, 0.43],
+        [0.22, 0.51], [0.22, 0.90],
         [0.26, 0.98]
       ]);
 
@@ -346,7 +358,6 @@ export function create3DBoard(container, onSquareClick) {
       cylinder(0.29, 0.25, 0.10, 1.02, goldMaterial);
       cylinder(0.29, 0.29, 0.12, 1.13);
 
-      // CASTLE BATTLEMENTS
       for (let i = 0; i < 8; i++) {
         const angle = (i / 8) * Math.PI * 2;
 
@@ -365,20 +376,15 @@ export function create3DBoard(container, onSquareClick) {
       }
     }
 
-    // BISHOP
     else if (type === 'b') {
       lathe([
-        [0.27, 0.34],
-        [0.24, 0.44],
-        [0.18, 0.58],
-        [0.14, 0.78],
-        [0.18, 0.90],
-        [0.22, 0.98]
+        [0.27, 0.34], [0.24, 0.44],
+        [0.18, 0.58], [0.14, 0.78],
+        [0.18, 0.90], [0.22, 0.98]
       ]);
 
       ring(0.23, 0.022, 0.48);
       ring(0.17, 0.02, 0.83);
-
       sphere(0.19, 1.03);
 
       addMesh(
@@ -387,23 +393,18 @@ export function create3DBoard(container, onSquareClick) {
         1.29
       );
 
-      // BISHOP TIP
       sphere(0.045, 1.49, goldMaterial);
     }
 
-    // KNIGHT
     else if (type === 'n') {
       lathe([
-        [0.27, 0.34],
-        [0.24, 0.44],
-        [0.19, 0.58],
-        [0.16, 0.76],
+        [0.27, 0.34], [0.24, 0.44],
+        [0.19, 0.58], [0.16, 0.76],
         [0.22, 0.88]
       ]);
 
       ring(0.23, 0.023, 0.48);
 
-      // HORSE SILHOUETTE
       const shape = new THREE.Shape();
 
       shape.moveTo(-0.20, 0);
@@ -430,17 +431,13 @@ export function create3DBoard(container, onSquareClick) {
       horse.position.x = 0.015;
       horse.rotation.y = Math.PI;
 
-      // EYE
-      sphere(0.025, 1.22, goldMaterial, -0.12, -0.085);
+      sphere(0.025, 1.22, goldMaterial);
     }
 
-    // PAWN
     else if (type === 'p') {
       lathe([
-        [0.25, 0.34],
-        [0.22, 0.42],
-        [0.17, 0.54],
-        [0.13, 0.68],
+        [0.25, 0.34], [0.22, 0.42],
+        [0.17, 0.54], [0.13, 0.68],
         [0.16, 0.78]
       ]);
 
@@ -450,38 +447,169 @@ export function create3DBoard(container, onSquareClick) {
     }
 
     group.position.set(x, 0, z);
-    group.userData.square = squareName;
-
     pieceGroup.add(group);
-return group;
+
+    return group;
   }
 
-  // UPDATE CHESSBOARD
+  // ==========================================
+  // 2D BOARD
+  // ==========================================
+
+  const board2D = document.createElement('div');
+  board2D.className = 'cv-2d-board';
+
+  Object.assign(board2D.style, {
+    display: 'none',
+    width: 'min(100%, 620px)',
+    aspectRatio: '1 / 1',
+    gridTemplateColumns: 'repeat(8, 1fr)',
+    gridTemplateRows: 'repeat(8, 1fr)',
+    margin: 'auto',
+    border: '5px solid #b8893e',
+    borderRadius: '8px',
+    overflow: 'hidden',
+    boxShadow: '0 15px 40px #0008'
+  });
+
+  container.appendChild(board2D);
+
+  const pieceIcons = {
+    wk: '♔', wq: '♕', wr: '♖',
+    wb: '♗', wn: '♘', wp: '♙',
+    bk: '♚', bq: '♛', br: '♜',
+    bb: '♝', bn: '♞', bp: '♟'
+  };
+
+  const squareButtons = [];
+
+  for (let i = 0; i < 64; i++) {
+    const button = document.createElement('button');
+    button.type = 'button';
+
+    Object.assign(button.style, {
+      border: 'none',
+      padding: '0',
+      margin: '0',
+      minWidth: '0',
+      minHeight: '0',
+      display: 'grid',
+      placeItems: 'center',
+      fontSize: 'clamp(24px, 6vw, 54px)',
+      cursor: 'pointer',
+      aspectRatio: '1',
+      fontFamily: 'Arial, sans-serif',
+      lineHeight: '1',
+      textShadow: '0 2px 3px #0005'
+    });
+
+    button.addEventListener('click', () => {
+      if (button.dataset.square) {
+        onSquareClick(button.dataset.square);
+      }
+    });
+
+    board2D.appendChild(button);
+    squareButtons.push(button);
+  }
+
+  let currentOrientation = 'white';
+  let currentView = '3d';
+
+  function render2DBoard(board, selectedSquare, legalMoves) {
+    if (!board) return;
+
+    for (let i = 0; i < 64; i++) {
+      const visualRow = Math.floor(i / 8);
+      const visualCol = i % 8;
+
+      const row = currentOrientation === 'white'
+        ? visualRow
+        : 7 - visualRow;
+
+      const col = currentOrientation === 'white'
+        ? visualCol
+        : 7 - visualCol;
+
+      const name = 'abcdefgh'[col] + (8 - row);
+      const piece = board[row][col];
+      const button = squareButtons[i];
+
+      button.dataset.square = name;
+      button.textContent = piece
+        ? pieceIcons[piece.color + piece.type]
+        : '';
+
+      const isLight = (visualRow + visualCol) % 2 === 0;
+      const isSelected = name === selectedSquare;
+      const isLegal = legalMoves.some(move => move.to === name);
+
+      button.style.background = isSelected
+        ? '#e8bd4f'
+        : isLegal
+          ? '#64a88a'
+          : isLight
+            ? '#f0dfc2'
+            : '#56301f';
+
+      // White pieces need a dark outline to remain visible.
+      button.style.color = piece?.color === 'b'
+        ? '#111722'
+        : '#ffffff';
+
+      button.style.webkitTextStroke = piece?.color === 'w'
+        ? '1.2px #65452f'
+        : '0.5px #000000';
+
+      button.style.textShadow = piece?.color === 'w'
+        ? '0 2px 3px #000000, 0 0 2px #000000'
+        : '0 2px 3px #000000';
+    }
+  }
+
+  // ==========================================
+  // BOARD STATE
+  // ==========================================
+
+  let pieceMap = new Map();
+
+  let latestBoard = null;
+  let latestSelectedSquare = null;
+  let latestLegalMoves = [];
+
+  // ==========================================
+  // UPDATE BOARD
+  // ==========================================
+
   function resetBoard(board, selectedSquare, legalMoves) {
-  // Remove every existing and animated piece
-  pieceGroup.clear();
+    pieceGroup.clear();
+    pieceMap.clear();
 
-  // Clear the piece tracker
-  pieceMap.clear();
+    updateBoard(board, selectedSquare, legalMoves);
+  }
 
-  // Rebuild all pieces from the current chess position
-  updateBoard(board, selectedSquare, legalMoves);
-}
-  
-  // UPDATE CHESSBOARD WITH SMOOTH PIECE ANIMATIONS
-  function updateBoard(board, selectedSquare, legalMoves, moveAnimations = []) {
+  function updateBoard(
+    board,
+    selectedSquare,
+    legalMoves,
+    moveAnimations = []
+  ) {
+    latestBoard = board;
+    latestSelectedSquare = selectedSquare;
+    latestLegalMoves = legalMoves;
+
     const nextPieceMap = new Map();
     const matchedOldPieces = new Set();
     const oldPieces = [...pieceMap.entries()];
 
     const now = performance.now();
     const moveDuration = 320;
-    // Match exact pieces to their destination squares.
-const preferredSources = new Map();
 
-moveAnimations.forEach(move => {
-  preferredSources.set(move.to, move.from);
-});
+    const preferredSources = new Map();
+
+    moveAnimations.forEach(move => {
+      preferredSources.set(move.to, move.from);
+    });
 
     board.forEach((row, rowIndex) => {
       row.forEach((piece, colIndex) => {
@@ -491,7 +619,6 @@ moveAnimations.forEach(move => {
         const targetX = colIndex - 3.5;
         const targetZ = rowIndex - 3.5;
 
-        // Keep a piece if it has not moved
         const existing = pieceMap.get(square);
 
         if (
@@ -505,53 +632,49 @@ moveAnimations.forEach(move => {
           return;
         }
 
-        // Find a matching piece that moved from another square
-       // Prefer the exact source square supplied by chess.js.
-let bestMatch = null;
+        let bestMatch = null;
+        const preferredSource = preferredSources.get(square);
 
-const preferredSource = preferredSources.get(square);
+        if (preferredSource) {
+          const sourceGroup = pieceMap.get(preferredSource);
 
-if (preferredSource) {
-  const sourceGroup = pieceMap.get(preferredSource);
+          if (
+            sourceGroup &&
+            !matchedOldPieces.has(preferredSource) &&
+            sourceGroup.userData.type === piece.type &&
+            sourceGroup.userData.color === piece.color
+          ) {
+            bestMatch = {
+              square: preferredSource,
+              group: sourceGroup
+            };
+          }
+        }
 
-  if (
-    sourceGroup &&
-    !matchedOldPieces.has(preferredSource) &&
-    sourceGroup.userData.type === piece.type &&
-    sourceGroup.userData.color === piece.color
-  ) {
-    bestMatch = {
-      square: preferredSource,
-      group: sourceGroup
-    };
-  }
-}
+        if (!bestMatch) {
+          let bestDistance = Infinity;
 
-// Fall back to the existing nearest-piece matching.
-if (!bestMatch) {
-  let bestDistance = Infinity;
+          for (const [oldSquare, oldGroup] of oldPieces) {
+            if (matchedOldPieces.has(oldSquare)) continue;
 
-  for (const [oldSquare, oldGroup] of oldPieces) {
-    if (matchedOldPieces.has(oldSquare)) continue;
+            if (
+              oldGroup.userData.type !== piece.type ||
+              oldGroup.userData.color !== piece.color
+            ) continue;
 
-    if (
-      oldGroup.userData.type !== piece.type ||
-      oldGroup.userData.color !== piece.color
-    ) continue;
+            const dx = oldGroup.position.x - targetX;
+            const dz = oldGroup.position.z - targetZ;
+            const distance = dx * dx + dz * dz;
 
-    const dx = oldGroup.position.x - targetX;
-    const dz = oldGroup.position.z - targetZ;
-    const distance = dx * dx + dz * dz;
-
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      bestMatch = {
-        square: oldSquare,
-        group: oldGroup
-      };
-    }
-  }
-}
+            if (distance < bestDistance) {
+              bestDistance = distance;
+              bestMatch = {
+                square: oldSquare,
+                group: oldGroup
+              };
+            }
+          }
+        }
 
         let group;
 
@@ -570,7 +693,6 @@ if (!bestMatch) {
             duration: moveDuration
           };
         } else {
-          // Create a new piece when no matching piece exists
           group = createPiece(
             piece.type,
             piece.color,
@@ -578,16 +700,13 @@ if (!bestMatch) {
             targetZ,
             square
           );
-
-          group.userData.type = piece.type;
-          group.userData.color = piece.color;
         }
 
         nextPieceMap.set(square, group);
       });
     });
 
-    // Animate captured or removed pieces away
+    // Animate captured pieces away.
     for (const [oldSquare, group] of oldPieces) {
       if (matchedOldPieces.has(oldSquare)) continue;
 
@@ -603,7 +722,7 @@ if (!bestMatch) {
 
     pieceMap = nextPieceMap;
 
-    // Update square highlights
+    // Highlight 3D squares.
     squares.forEach(square => {
       const name = square.userData.square;
       const isSelected = name === selectedSquare;
@@ -613,13 +732,20 @@ if (!bestMatch) {
         ? selectedMaterial
         : isPossible
           ? possibleMaterial
-          : ((Number(name[1]) + 'abcdefgh'.indexOf(name[0])) % 2 === 0
-              ? lightMaterial
-              : darkMaterial);
+          : (
+              (Number(name[1]) + 'abcdefgh'.indexOf(name[0])) % 2 === 0
+                ? lightMaterial
+                : darkMaterial
+            );
     });
+
+    render2DBoard(board, selectedSquare, legalMoves);
   }
 
-  // UPDATE PIECE ANIMATIONS EVERY FRAME
+  // ==========================================
+  // PIECE ANIMATIONS
+  // ==========================================
+
   function updatePieceAnimations() {
     const now = performance.now();
 
@@ -632,7 +758,6 @@ if (!bestMatch) {
         1
       );
 
-      // Smooth easing
       const eased = progress * progress * (3 - 2 * progress);
 
       if (animation.type === 'move') {
@@ -644,7 +769,6 @@ if (!bestMatch) {
           animation.startZ +
           (animation.targetZ - animation.startZ) * eased;
 
-        // Small upward arc during movement
         group.position.y = Math.sin(progress * Math.PI) * 0.32;
 
         if (progress >= 1) {
@@ -659,8 +783,7 @@ if (!bestMatch) {
       }
 
       if (animation.type === 'remove') {
-        group.position.y =
-          animation.startY - eased * 0.65;
+        group.position.y = animation.startY - eased * 0.65;
 
         const scale = animation.startScale * (1 - eased);
         group.scale.setScalar(Math.max(0, scale));
@@ -673,12 +796,16 @@ if (!bestMatch) {
     });
   }
 
+  // ==========================================
+  // 3D CLICK DETECTION
+  // ==========================================
 
-  // CLICK DETECTION
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
   const handleBoardClick = event => {
+    if (currentView !== '3d') return;
+
     const rect = renderer.domElement.getBoundingClientRect();
 
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -691,67 +818,145 @@ if (!bestMatch) {
       true
     );
 
-    if (hits.length) {
-      let object = hits[0].object;
+    if (!hits.length) return;
 
-      while (object && !object.userData.square) {
-        object = object.parent;
-      }
+    let object = hits[0].object;
 
-      if (object?.userData.square) {
-        onSquareClick(object.userData.square);
-      }
+    while (object && !object.userData.square) {
+      object = object.parent;
+    }
+
+    if (object?.userData.square) {
+      onSquareClick(object.userData.square);
     }
   };
 
   renderer.domElement.addEventListener('click', handleBoardClick);
 
-  // ANIMATION
-    let animationFrameId;
+  // ==========================================
+  // ORIENTATION AND VIEW CONTROLS
+  // ==========================================
 
-function animate() {
-  animationFrameId = requestAnimationFrame(animate);
+  let orientationLocked = false;
 
-  updatePieceAnimations();
+  function setViewMode(mode) {
+    currentView = mode === '2d' ? '2d' : '3d';
 
-  controls.update();
-  renderer.render(scene, camera);
-}
+    renderer.domElement.style.display =
+      currentView === '3d' ? 'block' : 'none';
+
+    board2D.style.display =
+      currentView === '2d' ? 'grid' : 'none';
+
+    if (currentView === '2d' && latestBoard) {
+      render2DBoard(
+        latestBoard,
+        latestSelectedSquare,
+        latestLegalMoves
+      );
+    }
+
+    if (currentView === '3d') {
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+
+      if (w && h) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    }
+  }
+
+  function setOrientation(orientation) {
+    // Orientation selection still works when camera rotation is locked.
+    currentOrientation = orientation === 'black'
+      ? 'black'
+      : 'white';
+
+    const rotation = currentOrientation === 'black'
+      ? Math.PI
+      : 0;
+
+    boardGroup.rotation.y = rotation;
+    pieceGroup.rotation.y = rotation;
+
+    if (latestBoard) {
+      render2DBoard(
+        latestBoard,
+        latestSelectedSquare,
+        latestLegalMoves
+      );
+    }
+  }
+
+  function setOrientationLock(locked) {
+    orientationLocked = Boolean(locked);
+
+    // Prevent the user from rotating the 3D camera manually.
+    controls.enableRotate = !orientationLocked;
+  }
+
+  // ==========================================
+  // ANIMATION LOOP
+  // ==========================================
+
+  let animationFrameId;
+
+  function animate() {
+    animationFrameId = requestAnimationFrame(animate);
+
+    updatePieceAnimations();
+    controls.update();
+
+    if (currentView === '3d') {
+      renderer.render(scene, camera);
+    }
+  }
 
   animate();
 
+  // ==========================================
   // RESPONSIVE RESIZING
+  // ==========================================
+
   const resizeObserver = new ResizeObserver(() => {
-    const width = container.clientWidth;
-    const height = container.clientHeight;
+    const w = container.clientWidth;
+    const h = container.clientHeight;
 
-    if (!width || !height) return;
+    if (!w || !h) return;
 
-    camera.aspect = width / height;
+    camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    renderer.setSize(width, height);
+    renderer.setSize(w, h);
   });
 
   resizeObserver.observe(container);
 
+  // ==========================================
+  // PUBLIC BOARD API
+  // ==========================================
+
   return {
-  updateBoard,
-  resetBoard,
+    updateBoard,
+    resetBoard,
+    setViewMode,
+    setOrientation,
+    setOrientationLock,
 
-  destroy() {
-    cancelAnimationFrame(animationFrameId);
-    resizeObserver.disconnect();
+    destroy() {
+      cancelAnimationFrame(animationFrameId);
+      resizeObserver.disconnect();
 
-    renderer.domElement.removeEventListener(
-      'click',
-      handleBoardClick
-    );
+      renderer.domElement.removeEventListener(
+        'click',
+        handleBoardClick
+      );
 
-    controls.dispose();
-    renderer.dispose();
+      controls.dispose();
+      renderer.dispose();
 
-    container.innerHTML = '';
-  }
-};
- 
+      container.innerHTML = '';
+    }
+  };
 }
