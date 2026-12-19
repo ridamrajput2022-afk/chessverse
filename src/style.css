@@ -38,8 +38,8 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid rgba(213,168,79,0.15);
-  background: rgba(9,11,14,0.88);
+  border-bottom: 1px solid rgba(213,168,79,.15);
+  background: rgba(9,11,14,.88);
 }
 
 .logo {
@@ -111,7 +111,7 @@ button {
   padding: 14px 25px;
   border-radius: 6px;
   font-weight: 700;
-  transition: 0.3s;
+  transition: .3s;
 }
 
 .primary-btn {
@@ -132,20 +132,20 @@ button {
 }
 
 .secondary-btn:hover {
-  background: rgba(213,168,79,0.12);
+  background: rgba(213,168,79,.12);
 }
 
 .chess-symbol {
   font-size: clamp(150px, 22vw, 260px);
   color: #d5a84f;
-  text-shadow: 0 0 35px rgba(213,168,79,0.25);
+  text-shadow: 0 0 35px rgba(213,168,79,.25);
   animation: royalReveal 1.2s ease-out both;
 }
 
 @keyframes royalReveal {
   from {
     opacity: 0;
-    transform: scale(0.85);
+    transform: scale(.85);
   }
   to {
     opacity: 1;
@@ -193,15 +193,15 @@ button {
 .mode-card {
   padding: 38px;
   background: linear-gradient(145deg, #1b1c1d, #101112);
-  border: 1px solid rgba(213,168,79,0.22);
+  border: 1px solid rgba(213,168,79,.22);
   border-radius: 14px;
-  transition: 0.3s;
+  transition: .3s;
 }
 
 .mode-card:hover {
   transform: translateY(-7px);
   border-color: #d5a84f;
-  box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+  box-shadow: 0 15px 40px rgba(0,0,0,.3);
 }
 
 .mode-card h3 {
@@ -226,7 +226,7 @@ button {
   font-weight: 700;
 }
 
-/* CHESS GAME */
+/* GAME SECTION */
 
 .game-section {
   padding: 55px 4%;
@@ -234,18 +234,33 @@ button {
   margin: auto;
 }
 
-.game-layout {
-  width: 100%;
-  display: grid;
-  grid-template-columns: minmax(0, 700px) minmax(230px, 290px);
-  justify-content: center;
-  align-items: start;
-  column-gap: 45px;
-  row-gap: 20px;
+#game-section {
+  display: none;
 }
 
-.game-heading {
+.game-layout {
+  width: 100%;
+  max-width: 1350px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 900px) minmax(230px, 290px);
+  justify-content: center;
+  align-items: start;
+  column-gap: 35px;
+  row-gap: 18px;
+}
+
+.game-heading,
+.game-status,
+.game-controls,
+.game-options,
+.online-panel,
+.board-settings,
+.captured-display,
+.material-advantage {
   grid-column: 1;
+  width: 100%;
+  min-width: 0;
 }
 
 .game-heading h2 {
@@ -261,36 +276,32 @@ button {
   letter-spacing: 1px;
 }
 
-.game-status {
-  grid-column: 1;
+.game-status,
+.gz-status {
   padding: 13px;
   text-align: center;
   background: #171715;
-  border: 1px solid rgba(213,168,79,0.25);
+  border: 1px solid rgba(213,168,79,.25);
   border-radius: 8px;
   color: #e6c77f;
   font-weight: 700;
 }
 
-/* PREMIUM BOARD */
+/* CHESSBOARD */
 
 .chess-board {
   grid-column: 1;
-  width: min(100%, 680px);
+  width: min(100%, 900px);
   aspect-ratio: 1;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
   grid-template-rows: repeat(8, minmax(0, 1fr));
-
   border: 9px solid #a77c38;
   border-radius: 10px;
   overflow: hidden;
-
   background: #36251a;
-
-  box-shadow:
-    0 25px 60px rgba(0,0,0,0.7),
-    0 0 30px rgba(213,168,79,0.15);
+  box-shadow: 0 25px 60px rgba(0,0,0,.7),
+              0 0 30px rgba(213,168,79,.15);
 }
 
 .square {
@@ -302,7 +313,7 @@ button {
   position: relative;
   cursor: pointer;
   user-select: none;
-  transition: filter 0.15s ease;
+  transition: filter .15s ease;
 }
 
 .light-square {
@@ -317,18 +328,14 @@ button {
   filter: brightness(1.12);
 }
 
-/* CHESS PIECES */
-
 .piece {
   display: block;
   position: relative;
   z-index: 2;
-
   font-family: 'DejaVu Sans', 'Segoe UI Symbol', sans-serif;
-  font-size: clamp(35px, 5.2vw, 62px);
+  font-size: clamp(35px, 5.2vw, 72px);
   line-height: 1;
-
-  transition: transform 0.15s ease;
+  transition: transform .15s ease;
   pointer-events: none;
 }
 
@@ -339,27 +346,21 @@ button {
 .white-piece {
   color: #fffdf5;
   -webkit-text-stroke: 1px #796747;
-  text-shadow:
-    1px 2px 2px #806d4f,
-    0 4px 5px rgba(0,0,0,0.35);
+  text-shadow: 1px 2px 2px #806d4f,
+               0 4px 5px rgba(0,0,0,.35);
 }
 
 .black-piece {
   color: #26211c;
   -webkit-text-stroke: 1px #080706;
-  text-shadow:
-    1px 2px 2px rgba(0,0,0,0.65),
-    0 4px 5px rgba(0,0,0,0.4);
+  text-shadow: 1px 2px 2px rgba(0,0,0,.65),
+               0 4px 5px rgba(0,0,0,.4);
 }
-
-/* SELECTED SQUARE */
 
 .selected-square {
   background: #c69a43 !important;
-  box-shadow: inset 0 0 0 4px rgba(255,235,170,0.7);
+  box-shadow: inset 0 0 0 4px rgba(255,235,170,.7);
 }
-
-/* LEGAL MOVE DOTS */
 
 .possible-move::after {
   content: '';
@@ -367,7 +368,7 @@ button {
   width: 24%;
   height: 24%;
   border-radius: 50%;
-  background: rgba(25,20,15,0.4);
+  background: rgba(25,20,15,.4);
   z-index: 1;
 }
 
@@ -375,13 +376,130 @@ button {
   width: 78%;
   height: 78%;
   background: transparent;
-  border: 5px solid rgba(190,65,45,0.75);
+  border: 5px solid rgba(190,65,45,.75);
+}
+
+/* 3D BOARD CONTAINER */
+
+.three-board-container,
+#three-board {
+  grid-column: 1;
+  position: relative;
+  width: 100%;
+  max-width: 900px;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: #10131c;
+  box-shadow: 0 25px 65px rgba(0,0,0,.45),
+              0 0 25px rgba(213,168,79,.08);
+}
+
+.three-board-container canvas,
+#three-board canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.three-board-container canvas {
+  cursor: grab;
+}
+
+.three-board-container canvas:active {
+  cursor: grabbing;
+}
+
+.cv-2d-board {
+  width: 100% !important;
+  max-width: 900px !important;
+  aspect-ratio: 1 / 1;
+  margin: 0 auto;
+}
+
+/* GAME SETTINGS */
+
+.game-options,
+.board-settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin: 15px 0;
+}
+
+.game-options label,
+.board-settings label {
+  color: #d6ad60;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.game-options select,
+.board-settings select {
+  background: #111722;
+  color: #f5ead6;
+  border: 1px solid #b8893e;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font: inherit;
+}
+
+.online-panel {
+  padding: 18px;
+  margin: 10px 0;
+  background: rgba(20,22,27,.9);
+  border: 1px solid rgba(213,168,79,.25);
+  border-radius: 12px;
+}
+
+/* CAPTURED PIECES */
+
+.captured-display {
+  max-width: 900px;
+  margin: 12px auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.captured-row {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: rgba(255,255,255,.82);
+  font-size: .9rem;
+}
+
+.captured-label {
+  min-width: 95px;
+  color: #c9a96e;
+  font-size: .7rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+}
+
+.captured-row span:last-child {
+  font-size: 1.35rem;
+  letter-spacing: .12em;
+}
+
+.material-advantage {
+  text-align: center;
+  color: #c9a96e;
+  padding: 8px;
 }
 
 /* CONTROLS */
 
 .game-controls {
-  grid-column: 1;
   display: flex;
   gap: 12px;
   justify-content: center;
@@ -395,7 +513,7 @@ button {
   color: #d5a84f;
   background: #171716;
   font-weight: 700;
-  transition: 0.3s;
+  transition: .3s;
 }
 
 .game-controls button:hover {
@@ -403,21 +521,24 @@ button {
   color: #111;
 }
 
+.game-controls button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
 /* MOVE HISTORY */
 
 .history-section {
   grid-column: 2;
-  grid-row: 1 / span 4;
-
+  grid-row: 1 / span 12;
   width: 100%;
+  min-width: 0;
   min-height: 250px;
-  max-height: 500px;
+  max-height: 650px;
   overflow-y: auto;
-
   padding: 24px;
-  border: 1px solid rgba(213,168,79,0.3);
+  border: 1px solid rgba(213,168,79,.3);
   border-radius: 12px;
-
   background: linear-gradient(145deg, #1b1c1d, #101112);
 }
 
@@ -440,15 +561,15 @@ button {
 .history-move {
   padding: 5px 9px;
   border-radius: 5px;
-  background: rgba(213,168,79,0.08);
+  background: rgba(213,168,79,.08);
 }
 
 /* ROOTS OF CHESS */
 
 .roots-section {
   padding: 80px 8%;
-  background: rgba(255,255,255,0.015);
-  border-top: 1px solid rgba(213,168,79,0.12);
+  background: rgba(255,255,255,.015);
+  border-top: 1px solid rgba(213,168,79,.12);
 }
 
 .roots-section h2 {
@@ -466,104 +587,16 @@ button {
   color: #aaa49a;
 }
 
-/* FOOTER */
-
 footer {
   padding: 30px 8%;
   text-align: center;
-  border-top: 1px solid rgba(213,168,79,0.15);
+  border-top: 1px solid rgba(213,168,79,.15);
   color: #777;
   font-size: 13px;
 }
 
-/* RESPONSIVE */
+/* FULL SCREEN ARENA */
 
-@media (max-width: 950px) {
-  .game-layout {
-    grid-template-columns: minmax(0, 680px);
-    justify-content: center;
-  }
-
-  .game-heading,
-  .game-status,
-  .chess-board,
-  .game-controls {
-    grid-column: 1;
-  }
-
-  .history-section {
-    grid-column: 1;
-    grid-row: auto;
-    width: 100%;
-  }
-
-  .hero {
-    flex-direction: column;
-    text-align: center;
-  }
-
-  .hero-content p {
-    margin: auto;
-  }
-
-  .hero-buttons {
-    justify-content: center;
-  }
-
-  .mode-cards {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  .navbar {
-    padding: 18px 5%;
-  }
-
-  .nav-links {
-    gap: 12px;
-  }
-
-  .nav-links a {
-    font-size: 12px;
-  }
-
-  .hero {
-    padding: 65px 6%;
-  }
-
-  .chess-board {
-    width: 100%;
-    border-width: 5px;
-  }
-
-  .piece {
-    font-size: clamp(27px, 9vw, 43px);
-  }
-
-  .mode-card {
-    padding: 25px;
-  }
-
-  .game-section {
-    padding: 35px 3%;
-  }
-
-  .game-heading h2 {
-    font-size: 23px;
-  }
-}
-
-/* =====================================
-   CHESSVERSE — FULL SCREEN CHESS ARENA
-===================================== */
-
-/* Hide the normal game section until Classic Mode opens */
-#game-section {
-  display: none;
-}
-
-/* Hide homepage while playing */
 body.playing {
   overflow: hidden;
   background: #080a0d;
@@ -572,12 +605,13 @@ body.playing {
 body.playing .navbar,
 body.playing .hero,
 body.playing .modes,
+body.playing .modes-section,
 body.playing .roots,
+body.playing .roots-section,
 body.playing footer {
   display: none !important;
 }
 
-/* Full-screen arena */
 body.playing #game-section {
   display: block;
   position: fixed;
@@ -588,23 +622,21 @@ body.playing #game-section {
   height: 100dvh;
   max-width: none;
   margin: 0;
-  padding: 22px 4%;
+  padding: 15px 3%;
   overflow-y: auto;
-  background:
-    radial-gradient(ellipse at 50% 35%, #242017 0%, #101113 48%, #07090c 100%);
+  background: radial-gradient(ellipse at 50% 35%, #242017 0%, #101113 48%, #07090c 100%);
 }
 
-/* Arena navigation */
 .arena-topbar {
   width: 100%;
-  max-width: 1450px;
-  margin: 0 auto 30px;
+  max-width: 1550px;
+  margin: 0 auto 20px;
   padding: 10px 0 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 15px;
-  border-bottom: 1px solid rgba(213,168,79,0.2);
+  border-bottom: 1px solid rgba(213,168,79,.2);
 }
 
 .arena-logo {
@@ -629,14 +661,14 @@ body.playing #game-section {
 
 .back-button {
   padding: 12px 18px;
-  border: 1px solid rgba(213,168,79,0.55);
+  border: 1px solid rgba(213,168,79,.55);
   border-radius: 6px;
-  background: rgba(213,168,79,0.07);
+  background: rgba(213,168,79,.07);
   color: #e3c47e;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 1px;
-  transition: 0.25s;
+  transition: .25s;
 }
 
 .back-button:hover {
@@ -644,15 +676,15 @@ body.playing #game-section {
   color: #101010;
 }
 
-/* Arena layout */
 body.playing .game-section .game-layout {
-  max-width: 1100px;
+  width: 100%;
+  max-width: 1550px;
   margin: 0 auto;
-  grid-template-columns: minmax(0, 680px) minmax(220px, 280px);
+  grid-template-columns: minmax(0, 950px) minmax(250px, 320px);
   justify-content: center;
-  align-items: center;
+  align-items: start;
   column-gap: 35px;
-  row-gap: 17px;
+  row-gap: 16px;
 }
 
 body.playing .game-heading {
@@ -664,168 +696,39 @@ body.playing .game-heading h2 {
   letter-spacing: 1px;
 }
 
-body.playing .game-status {
-  margin: 0;
-}
-
-/* Board in the arena */
+body.playing .three-board-container,
+body.playing #three-board,
+body.playing .cv-2d-board,
 body.playing .chess-board {
-  width: min(100%, 680px);
-  border: 8px solid #a77c38;
-  border-radius: 5px;
-  box-shadow:
-    0 30px 80px rgba(0,0,0,0.65),
-    0 0 35px rgba(213,168,79,0.12);
+  width: 100%;
+  max-width: 900px !important;
+  margin-left: auto;
+  margin-right: auto;
 }
 
-/* Move history */
+body.playing .three-board-container,
+body.playing #three-board {
+  aspect-ratio: 1 / 1;
+  height: auto;
+}
+
 body.playing .history-section {
-  background: rgba(25,25,24,0.88);
-  border: 1px solid rgba(213,168,79,0.25);
+  background: rgba(25,25,24,.88);
+  border: 1px solid rgba(213,168,79,.25);
   border-radius: 9px;
+  min-height: 300px;
 }
 
-/* Controls */
 body.playing .game-controls button {
   min-width: 145px;
   padding: 14px 18px;
 }
 
-/* Mobile layout */
-@media (max-width: 950px) {
-  body.playing #game-section {
-    padding: 15px 4%;
-  }
-
-  body.playing .game-section .game-layout {
-    grid-template-columns: minmax(0, 680px);
-  }
-
-  body.playing .history-section {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .arena-topbar {
-    margin-bottom: 22px;
-  }
-}
-
-@media (max-width: 600px) {
-  .arena-logo {
-    font-size: 17px;
-  }
-
-  .arena-label {
-    display: none;
-  }
-
-  .back-button {
-    padding: 10px 12px;
-    font-size: 10px;
-  }
-
-  body.playing .chess-board {
-    border-width: 5px;
-  }
-}
-
-/* CHESSVERSE — BIGGER CHESS ARENA */
-
-body.playing .game-section .game-layout {
-  max-width: 1350px;
-  grid-template-columns: minmax(0, 800px) minmax(230px, 290px);
-  column-gap: 40px;
-  row-gap: 16px;
-}
-
-body.playing .chess-board {
-  width: min(100%, 800px);
-  border-width: 9px;
-}
-
 body.playing .piece {
-  font-size: clamp(45px, 5.2vw, 72px);
+  font-size: clamp(42px, 5vw, 76px);
 }
 
-body.playing #game-section {
-  padding: 15px 3%;
-}
-
-body.playing .arena-topbar {
-  max-width: 1350px;
-  margin-bottom: 20px;
-}
-
-/* Smaller screens */
-@media (max-width: 950px) {
-  body.playing .game-section .game-layout {
-    grid-template-columns: minmax(0, 800px);
-  }
-
-  body.playing .chess-board {
-    width: min(100%, 800px);
-  }
-}
-/* 3D CHESSBOARD */
-
-.three-board-container {
-  width: 100%;
-  max-width: 800px;
-  height: 550px;
-  margin: 25px auto;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #10131c;
-}
-
-.three-board-container canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.three-board-container canvas {
-  cursor: grab;
-  display: block;
-}
-
-.three-board-container canvas:active {
-  cursor: grabbing;
-}
-
-.game-options {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0;
-}
-
-.game-options label {
-  color: #d6ad60;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1px;
-}
-
-.game-options select {
-  background: #111722;
-  color: #f5ead6;
-  border: 1px solid #b8893e;
-  border-radius: 8px;
-  padding: 10px 14px;
-  font: inherit;
-}
-
-.game-controls button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-/* =================================
-   CHESSVERSE - GEN-Z MODE
-================================= */
+/* GEN-Z MODE */
 
 .genz-game {
   width: 100%;
@@ -857,8 +760,8 @@ body.playing .arena-topbar {
   gap: 15px;
   padding: 18px;
   margin-bottom: 20px;
-  background: rgba(20, 22, 27, 0.9);
-  border: 1px solid rgba(213, 168, 79, 0.25);
+  background: rgba(20,22,27,.9);
+  border: 1px solid rgba(213,168,79,.25);
   border-radius: 12px;
 }
 
@@ -907,9 +810,9 @@ body.playing .arena-topbar {
 .genz-player {
   padding: 16px 20px;
   background: linear-gradient(145deg, #1b1c1d, #101112);
-  border: 1px solid rgba(213, 168, 79, 0.25);
+  border: 1px solid rgba(213,168,79,.25);
   border-radius: 10px;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color .2s, box-shadow .2s;
 }
 
 #gz-black-card {
@@ -922,7 +825,7 @@ body.playing .arena-topbar {
 
 .genz-player.gz-active {
   border-color: #d5a84f;
-  box-shadow: 0 0 20px rgba(213, 168, 79, 0.13);
+  box-shadow: 0 0 20px rgba(213,168,79,.13);
 }
 
 .gz-player-name {
@@ -961,21 +864,12 @@ body.playing .arena-topbar {
   min-width: 0;
 }
 
-.gz-status {
-  padding: 13px;
-  margin-bottom: 12px;
-  text-align: center;
-  color: #e6c77f;
-  background: #171715;
-  border: 1px solid rgba(213, 168, 79, 0.25);
-  border-radius: 8px;
-  font-weight: 700;
-}
-
 .genz-board-area .three-board-container {
-  margin: 0 auto;
-  height: clamp(340px, 58vw, 620px);
+  width: 100%;
   max-width: 800px;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  margin: 0 auto;
 }
 
 .gz-caption {
@@ -993,7 +887,7 @@ body.playing .arena-topbar {
   overflow-y: auto;
   padding: 22px;
   background: linear-gradient(145deg, #1b1c1d, #101112);
-  border: 1px solid rgba(213, 168, 79, 0.25);
+  border: 1px solid rgba(213,168,79,.25);
   border-radius: 10px;
 }
 
@@ -1015,7 +909,7 @@ body.playing .arena-topbar {
 
 .gz-move {
   padding: 4px 7px;
-  background: rgba(213, 168, 79, 0.09);
+  background: rgba(213,168,79,.09);
   border-radius: 4px;
 }
 
@@ -1028,7 +922,7 @@ body.playing .arena-topbar {
   border: 0;
   border-radius: 6px;
   font-weight: 800;
-  transition: 0.2s;
+  transition: .2s;
 }
 
 .gz-button:hover {
@@ -1047,7 +941,7 @@ body.playing .arena-topbar {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(0, 0, 0, 0.82);
+  background: rgba(0,0,0,.82);
 }
 
 .gz-result-card {
@@ -1057,7 +951,7 @@ body.playing .arena-topbar {
   background: #17191e;
   border: 1px solid #b8893e;
   border-radius: 15px;
-  box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 20px 80px rgba(0,0,0,.6);
 }
 
 .gz-result-icon {
@@ -1076,7 +970,38 @@ body.playing .arena-topbar {
   line-height: 1.6;
 }
 
-@media (max-width: 850px) {
+/* RESPONSIVE */
+
+@media (max-width: 1050px) {
+  .game-layout,
+  body.playing .game-section .game-layout {
+    grid-template-columns: minmax(0, 850px);
+    justify-content: center;
+  }
+
+  .history-section {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
+  }
+
+  .hero {
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .hero-content p {
+    margin: auto;
+  }
+
+  .hero-buttons {
+    justify-content: center;
+  }
+
+  .mode-cards {
+    grid-template-columns: 1fr;
+  }
+
   .genz-arena {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -1091,7 +1016,64 @@ body.playing .arena-topbar {
   }
 }
 
-@media (max-width: 500px) {
+@media (max-width: 600px) {
+  .navbar {
+    padding: 18px 5%;
+  }
+
+  .nav-links {
+    gap: 12px;
+  }
+
+  .nav-links a {
+    font-size: 12px;
+  }
+
+  .hero {
+    padding: 65px 6%;
+  }
+
+  .mode-card {
+    padding: 25px;
+  }
+
+  .game-section {
+    padding: 35px 3%;
+  }
+
+  .game-heading h2 {
+    font-size: 23px;
+  }
+
+  .arena-topbar {
+    margin-bottom: 15px;
+  }
+
+  .arena-logo {
+    font-size: 17px;
+  }
+
+  .arena-label {
+    display: none;
+  }
+
+  .back-button {
+    padding: 10px 12px;
+    font-size: 10px;
+  }
+
+  body.playing #game-section {
+    padding: 12px 3%;
+  }
+
+  body.playing .chess-board {
+    border-width: 5px;
+  }
+
+  body.playing .piece {
+    font-size: clamp(27px, 8vw, 43px);
+  }
+
   .genz-settings {
     justify-content: stretch;
   }
@@ -1107,59 +1089,78 @@ body.playing .arena-topbar {
   }
 
   .genz-board-area .three-board-container {
-    height: 350px;
+    width: 100%;
+  }
+
+  .gz-result-card {
+    padding: 28px;
+  }
+
+  .captured-display {
+    width: 100%;
   }
 }
-.captured-display {
-  width: min(100%, 720px);
-  margin: 12px auto;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* MULTIPLAYER ROOM CODE – DARK THEME */
+
+.online-panel input,
+.online-panel input[type="text"],
+.online-panel input[type="number"] {
+  background: #111722 !important;
+  color: #f5ead6 !important;
+  border: 1px solid rgba(213, 168, 79, 0.65) !important;
+  border-radius: 8px;
+  padding: 12px 15px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 15px;
+  letter-spacing: 2px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  color-scheme: dark;
 }
 
-.captured-row {
-  min-height: 28px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: rgba(255,255,255,.82);
-  font-size: .9rem;
+.online-panel input::placeholder {
+  color: #827b6d !important;
+  opacity: 1;
+  letter-spacing: 1px;
 }
 
-.captured-label {
-  min-width: 95px;
-  color: #c9a96e;
-  font-size: .7rem;
-  font-weight: 700;
-  letter-spacing: .08em;
+.online-panel input:focus {
+  border-color: #d5a84f !important;
+  box-shadow: 0 0 12px rgba(213, 168, 79, 0.18);
 }
 
-.captured-row span:last-child {
-  font-size: 1.35rem;
-  letter-spacing: .12em;
+.online-panel input:-webkit-autofill,
+.online-panel input:-webkit-autofill:hover,
+.online-panel input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #f5ead6 !important;
+  -webkit-box-shadow: 0 0 0 1000px #111722 inset !important;
+  caret-color: #f5ead6;
 }
 
-.genz-captured {
-  width: 100%;
-}
-#three-board {
-  width: min(100%, 700px);
-  aspect-ratio: 1 / 1;
-  height: auto;
-  min-height: 0;
-  margin: 0 auto;
-  overflow: hidden;
-}
-
-#three-board canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+.online-panel code,
+.online-panel pre,
+.online-panel .room-code,
+.online-panel .room-code-display {
+  background: #111722 !important;
+  color: #e6c77f !important;
+  border: 1px solid rgba(213, 168, 79, 0.5);
+  border-radius: 8px;
+  padding: 10px 15px;
+  font-family: 'Orbitron', sans-serif;
+  letter-spacing: 3px;
 }
 
-.cv-2d-board {
-  width: min(100%, 700px) !important;
-  aspect-ratio: 1 / 1;
-  margin: 0 auto;
+.online-panel button {
+  background: #d5a84f;
+  color: #111;
+  border: 1px solid #d5a84f;
+  border-radius: 7px;
+  padding: 11px 18px;
+  font-weight: 800;
+  transition: 0.25s;
+}
+
+.online-panel button:hover {
+  background: #f0c76c;
+  transform: translateY(-2px);
 }
