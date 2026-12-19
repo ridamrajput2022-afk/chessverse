@@ -1,7 +1,7 @@
-import { mountGenZGame } from './genz.js';
-import './style.css';
-import { mountChessGame } from './game.js';
 
+import { mountGenZGame } from './genz.js';
+import { mountChessGame } from './game.js';
+import './style.css';
 
 document.querySelector('#app').innerHTML = `
   <header class="navbar">
@@ -81,12 +81,14 @@ document.querySelector('#app').innerHTML = `
   </footer>
 `;
 
-
 const gameSection = document.querySelector('#game-section');
 
 let activeGame = null;
 
 function openGame(mode) {
+  activeGame?.destroy?.();
+  activeGame = null;
+
   document.body.classList.add('playing');
   gameSection.innerHTML = '';
 
@@ -95,9 +97,11 @@ function openGame(mode) {
 
   topbar.innerHTML = `
     <a class="arena-logo" href="#">CHESS<span>VERSE</span></a>
+
     <div class="arena-label">
       ${mode === 'genz' ? 'GEN-Z ARENA' : 'CLASSIC ARENA'}
     </div>
+
     <button class="back-button" id="back-to-modes">
       ← BACK TO MODES
     </button>
@@ -111,7 +115,7 @@ function openGame(mode) {
   if (mode === 'genz') {
     activeGame = mountGenZGame(gameMount);
   } else {
-    mountChessGame(gameMount);
+    activeGame = mountChessGame(gameMount);
   }
 
   topbar.querySelector('#back-to-modes').addEventListener('click', () => {
@@ -127,7 +131,10 @@ function openGame(mode) {
     });
   });
 
-  window.scrollTo(0, 0);
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  });
 }
 
 document.querySelector('#classic-btn').addEventListener('click', () => {
@@ -136,46 +143,4 @@ document.querySelector('#classic-btn').addEventListener('click', () => {
 
 document.querySelector('#genz-btn').addEventListener('click', () => {
   openGame('genz');
-});
-
-
-function openClassicMode() {
-  // Show the dedicated chess arena.
-  document.body.classList.add('playing');
-
-  // Create the chess game using your existing game.js.
-  mountChessGame(gameSection);
-
-  // Add the arena navigation bar.
-  const topbar = document.createElement('div');
-  topbar.className = 'arena-topbar';
-
-  topbar.innerHTML = `
-    <a class="arena-logo" href="#">CHESS<span>VERSE</span></a>
-
-    <div class="arena-label">CLASSIC ARENA</div>
-
-    <button class="back-button" id="back-to-modes">
-      ← BACK TO MODES
-    </button>
-  `;
-
-  gameSection.prepend(topbar);
-
-  // Return to the homepage.
-  document.querySelector('#back-to-modes').addEventListener('click', () => {
-    document.body.classList.remove('playing');
-    gameSection.innerHTML = '';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
-
-  window.scrollTo(0, 0);
-}
-
-document.querySelector('#classic-btn').addEventListener('click', openClassicMode);
-
-document.querySelector('#genz-btn').addEventListener('click', () => {
-  document.querySelector('#genz-btn').addEventListener('click', () => {
-  openGame('genz');
-});
 });

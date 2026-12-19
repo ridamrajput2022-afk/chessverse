@@ -3,10 +3,33 @@ import { Chess } from 'chess.js';
 import { create3DBoard } from './threeBoard.js';
 import { getBestMove, stopEngine } from './engine.js';
 
+import { authenticateUser, db } from './firebase.js';
+
+import {
+  collection,
+  doc,
+  getDoc,
+  onSnapshot,
+  runTransaction,
+  serverTimestamp
+} from 'firebase/firestore';
+
 const chess = new Chess();
 
 let soundEnabled = true;
 let audioContext = null;
+
+let selectedSquare = null;
+let legalMoves = [];
+let gameMode = 'pvp';
+let playerColor = 'w';
+let aiThinking = false;
+let aiRequestId = 0;
+
+let multiplayerRoom = null;
+let multiplayerUnsubscribe = null;
+let multiplayerBusy = false;
+let destroyed = false;
 
 function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.12) {
   if (!soundEnabled) return;
@@ -15,20 +38,15 @@ function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.12) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return;
 
-    if (!audioContext) {
-      audioContext = new AudioContextClass();
-    }
+    if (!audioContext) audioContext = new AudioContextClass();
 
-    if (audioContext.state === 'suspended') {
-      audioContext.resume();
-    }
+    if (audioContext.state === 'suspended') audioContext.resume();
 
     const oscillator = audioContext.createOscillator();
     const gain = audioContext.createGain();
 
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
-
     gain.gain.setValueAtTime(volume, audioContext.currentTime);
     gain.gain.exponentialRampToValueAtTime(
       0.001,
@@ -45,14 +63,14 @@ function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.12) {
   }
 }
 
-function playMoveSound(move, chess) {
+function playMoveSound(move, game) {
   if (!move || !soundEnabled) return;
 
-  if (chess.isCheckmate()) {
+  if (game.isCheckmate()) {
     playTone(523, 0.2, 'triangle');
     setTimeout(() => playTone(659, 0.2, 'triangle'), 180);
     setTimeout(() => playTone(784, 0.4, 'triangle'), 360);
-  } else if (chess.isCheck()) {
+  } else if (game.isCheck()) {
     playTone(880, 0.2, 'square', 0.08);
   } else if (move.flags.includes('k') || move.flags.includes('q')) {
     playTone(440, 0.12, 'triangle');
@@ -66,14 +84,8 @@ function playMoveSound(move, chess) {
   }
 }
 
-let selectedSquare = null;
-let legalMoves = [];
-let gameMode = 'pvp';
-let playerColor = 'w';
-let aiThinking = false;
-let aiRequestId = 0;
-
 export function mountChessGame(container) {
+  destroyed = false;
   chess.reset();
 
   playerColor = 'w';
@@ -81,6 +93,8 @@ export function mountChessGame(container) {
   legalMoves = [];
   gameMode = 'pvp';
   aiThinking = false;
+  multiplayerRoom = null;
+  multiplayerBusy = false;
   aiRequestId++;
 
   container.innerHTML = `
@@ -95,6 +109,7 @@ export function mountChessGame(container) {
         <select id="game-mode">
           <option value="pvp">Local 2 Player</option>
           <option value="computer">Play vs Computer</option>
+          <option value="online">Online Multiplayer</option>
         </select>
 
         <label for="player-color">YOUR COLOR</label>
@@ -111,6 +126,19 @@ export function mountChessGame(container) {
           <option value="4">Level 4 - Hard</option>
           <option value="5">Level 5 - Grandmaster</option>
         </select>
+      </div>
+
+      <div id="online-panel" class="online-panel" style="display:none;">
+        <h3>ONLINE MULTIPLAYER</h3>
+        <button id="create-room-btn">CREATE ROOM</button>
+        <div class="room-join">
+          <input id="room-code-input" maxlength="6"
+            placeholder="ENTER ROOM CODE" autocomplete="off">
+          <button id="join-room-btn">JOIN ROOM</button>
+        </div>
+        <p id="room-info">Create a room or join your friend's room.</p>
+        <p id="room-code-display"></p>
+        <button id="copy-room-btn" style="display:none;">COPY ROOM CODE</button>
       </div>
 
       <div class="board-settings">
@@ -133,9 +161,7 @@ export function mountChessGame(container) {
         </label>
       </div>
 
-      <div class="game-status" id="game-status">
-        White's turn
-      </div>
+      <div class="game-status" id="game-status">White's turn</div>
 
       <div class="captured-display">
         <div class="captured-row">
@@ -168,29 +194,53 @@ export function mountChessGame(container) {
     </div>
   `;
 
-  const statusElement = container.querySelector('#game-status');
-  const historyElement = container.querySelector('#move-history');
-  const threeContainer = container.querySelector('#three-board');
+  const $ = selector => container.querySelector(selector);
 
-  const modeSelect = container.querySelector('#game-mode');
-  const levelSelect = container.querySelector('#ai-level');
-  const colorSelect = container.querySelector('#player-color');
+  const statusElement = $('#game-status');
+  const historyElement = $('#move-history');
+  const threeContainer = $('#three-board');
 
-  const undoButton = container.querySelector('#undo-btn');
-  const soundButton = container.querySelector('#sound-btn');
+  const modeSelect = $('#game-mode');
+  const levelSelect = $('#ai-level');
+  const colorSelect = $('#player-color');
 
-  const boardViewSelect = container.querySelector('#board-view');
-  const orientationSelect = container.querySelector('#board-orientation');
-  const orientationLock = container.querySelector('#board-lock');
+  const undoButton = $('#undo-btn');
+  const soundButton = $('#sound-btn');
+
+  const boardViewSelect = $('#board-view');
+  const orientationSelect = $('#board-orientation');
+  const orientationLock = $('#board-lock');
+
+  const onlinePanel = $('#online-panel');
+  const roomInfo = $('#room-info');
+  const roomCodeDisplay = $('#room-code-display');
 
   let orientationLocked = false;
+
+  function setRoomMessage(message) {
+    roomInfo.textContent = message;
+  }
+
+  function stopRoomListener() {
+    if (multiplayerUnsubscribe) {
+      multiplayerUnsubscribe();
+      multiplayerUnsubscribe = null;
+    }
+  }
+
+  function leaveOnlineRoom() {
+    stopRoomListener();
+    multiplayerRoom = null;
+    multiplayerBusy = false;
+    roomCodeDisplay.textContent = '';
+    $('#copy-room-btn').style.display = 'none';
+  }
 
   soundEnabled = true;
   soundButton.textContent = '🔊 SOUND ON';
 
   soundButton.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
-
     soundButton.textContent = soundEnabled
       ? '🔊 SOUND ON'
       : '🔇 SOUND OFF';
@@ -201,27 +251,14 @@ export function mountChessGame(container) {
   });
 
   const pieceSymbols = {
-    p: '♟',
-    n: '♞',
-    b: '♝',
-    r: '♜',
-    q: '♛'
+    p: '♟', n: '♞', b: '♝', r: '♜', q: '♛'
   };
 
   const pieceValues = {
-    p: 1,
-    n: 3,
-    b: 3,
-    r: 5,
-    q: 9
+    p: 1, n: 3, b: 3, r: 5, q: 9
   };
 
-  const threeBoard = create3DBoard(
-    threeContainer,
-    handleSquareClick
-  );
-
-  // BOARD VIEW AND ORIENTATION CONTROLS
+  const threeBoard = create3DBoard(threeContainer, handleSquareClick);
 
   function applyBoardOrientation(manual = false) {
     const choice = orientationSelect.value;
@@ -230,18 +267,17 @@ export function mountChessGame(container) {
       if (orientationLocked && !manual) return;
 
       const automaticColor =
-        gameMode === 'computer' ? playerColor : 'w';
+        gameMode === 'computer' || gameMode === 'online'
+          ? playerColor
+          : 'w';
 
       threeBoard.setOrientation(
         automaticColor === 'b' ? 'black' : 'white'
       );
-
       return;
     }
 
-    threeBoard.setOrientation(
-      choice === 'black' ? 'black' : 'white'
-    );
+    threeBoard.setOrientation(choice === 'black' ? 'black' : 'white');
   }
 
   boardViewSelect.addEventListener('change', () => {
@@ -255,12 +291,9 @@ export function mountChessGame(container) {
 
   orientationLock.addEventListener('change', () => {
     orientationLocked = orientationLock.checked;
-
     threeBoard.setOrientationLock(orientationLocked);
 
-    if (!orientationLocked) {
-      applyBoardOrientation();
-    }
+    if (!orientationLocked) applyBoardOrientation();
   });
 
   function updateCapturedPieces() {
@@ -272,10 +305,10 @@ export function mountChessGame(container) {
       }
     });
 
-    container.querySelector('#black-captured').textContent =
+    $('#black-captured').textContent =
       captured.b.map(piece => pieceSymbols[piece]).join(' ') || '—';
 
-    container.querySelector('#white-captured').textContent =
+    $('#white-captured').textContent =
       captured.w.map(piece => pieceSymbols[piece]).join(' ') || '—';
 
     const whiteScore = captured.b.reduce(
@@ -288,7 +321,7 @@ export function mountChessGame(container) {
 
     const advantage = whiteScore - blackScore;
 
-    container.querySelector('#material-advantage').textContent =
+    $('#material-advantage').textContent =
       advantage === 0
         ? 'Material: Even'
         : advantage > 0
@@ -315,14 +348,8 @@ export function mountChessGame(container) {
 
     if (move.flags.includes('k') || move.flags.includes('q')) {
       const rank = move.color === 'w' ? '1' : '8';
-
-      const rookFrom = move.flags.includes('k')
-        ? `h${rank}`
-        : `a${rank}`;
-
-      const rookTo = move.flags.includes('k')
-        ? `f${rank}`
-        : `d${rank}`;
+      const rookFrom = move.flags.includes('k') ? `h${rank}` : `a${rank}`;
+      const rookTo = move.flags.includes('k') ? `f${rank}` : `d${rank}`;
 
       animations.push(
         reverse
@@ -360,13 +387,270 @@ export function mountChessGame(container) {
       ? history.map((move, index) => {
           const moveNumber = Math.floor(index / 2) + 1;
           const prefix = index % 2 === 0 ? `${moveNumber}. ` : '';
-
           return `<span class="history-move">${prefix}${move}</span>`;
         }).join(' ')
       : 'No moves yet';
 
-    undoButton.disabled = history.length === 0 || aiThinking;
+    undoButton.disabled =
+      history.length === 0 || aiThinking || gameMode === 'online';
   }
+
+  function renderRemotePosition(data) {
+    if (!data.pgn) {
+      chess.reset();
+    } else {
+      chess.loadPgn(data.pgn);
+    }
+
+    selectedSquare = null;
+    legalMoves = [];
+
+    renderBoard();
+    updateStatus();
+
+    if (data.status === 'finished') {
+      setRoomMessage('Game finished!');
+    } else if (data.blackUid) {
+      setRoomMessage(
+        `Room ${multiplayerRoom.code} — opponent connected. You are ${playerColor === 'w' ? 'White' : 'Black'}.`
+      );
+    }
+  }
+
+  async function watchRoom(roomCode) {
+    stopRoomListener();
+
+    const roomRef = doc(db, 'rooms', roomCode);
+
+    multiplayerUnsubscribe = onSnapshot(
+      roomRef,
+      snapshot => {
+        if (!snapshot.exists()) {
+          setRoomMessage('Room no longer exists.');
+          return;
+        }
+
+        const data = snapshot.data();
+
+        if (
+          data.whiteUid !== multiplayerRoom.uid &&
+          data.blackUid !== multiplayerRoom.uid
+        ) {
+          setRoomMessage('You are not a player in this room.');
+          return;
+        }
+
+        renderRemotePosition(data);
+      },
+      error => {
+        console.error('Room listener error:', error);
+        setRoomMessage('Connection error: ' + error.message);
+      }
+    );
+  }
+
+  async function createRoom() {
+    if (multiplayerBusy) return;
+
+    multiplayerBusy = true;
+    setRoomMessage('Creating your room...');
+
+    try {
+      const user = await authenticateUser();
+
+      let roomCode;
+      let created = false;
+
+      for (let attempt = 0; attempt < 8 && !created; attempt++) {
+        roomCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+
+        const roomRef = doc(db, 'rooms', roomCode);
+
+        created = await runTransaction(db, async transaction => {
+          const existing = await transaction.get(roomRef);
+
+          if (existing.exists()) return false;
+
+          transaction.set(roomRef, {
+            whiteUid: user.uid,
+            blackUid: null,
+            fen: chess.fen(),
+            pgn: '',
+            turn: 'w',
+            status: 'waiting',
+            lastMove: null,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+
+          return true;
+        });
+      }
+
+      if (!created) throw new Error('Could not generate a unique room code.');
+
+      multiplayerRoom = {
+        code: roomCode,
+        uid: user.uid,
+        color: 'w'
+      };
+
+      playerColor = 'w';
+      colorSelect.value = 'w';
+
+      roomCodeDisplay.textContent = `ROOM CODE: ${roomCode}`;
+      $('#copy-room-btn').style.display = 'inline-block';
+
+      setRoomMessage('Waiting for your friend to join...');
+      applyBoardOrientation();
+
+      await watchRoom(roomCode);
+    } catch (error) {
+      console.error(error);
+      setRoomMessage('Could not create room: ' + error.message);
+    } finally {
+      multiplayerBusy = false;
+    }
+  }
+
+  async function joinRoom() {
+    if (multiplayerBusy) return;
+
+    const roomCode = $('#room-code-input').value.trim().toUpperCase();
+
+    if (!/^[A-Z0-9]{6}$/.test(roomCode)) {
+      setRoomMessage('Enter a valid 6-character room code.');
+      return;
+    }
+
+    multiplayerBusy = true;
+    setRoomMessage('Joining room...');
+
+    try {
+      const user = await authenticateUser();
+      const roomRef = doc(db, 'rooms', roomCode);
+
+      await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(roomRef);
+
+        if (!snapshot.exists()) throw new Error('Room not found.');
+
+        const data = snapshot.data();
+
+        if (data.whiteUid === user.uid || data.blackUid === user.uid) {
+          throw new Error('You are already in this room.');
+        }
+
+        if (data.status !== 'waiting' || data.blackUid !== null) {
+          throw new Error('This room is already full.');
+        }
+
+        transaction.update(roomRef, {
+          blackUid: user.uid,
+          status: 'active'
+        });
+      });
+
+      multiplayerRoom = {
+        code: roomCode,
+        uid: user.uid,
+        color: 'b'
+      };
+
+      playerColor = 'b';
+      colorSelect.value = 'b';
+
+      roomCodeDisplay.textContent = `ROOM CODE: ${roomCode}`;
+      $('#copy-room-btn').style.display = 'inline-block';
+
+      applyBoardOrientation();
+      await watchRoom(roomCode);
+    } catch (error) {
+      console.error(error);
+      setRoomMessage('Could not join room: ' + error.message);
+    } finally {
+      multiplayerBusy = false;
+    }
+  }
+
+  async function submitOnlineMove(move) {
+    if (!multiplayerRoom || multiplayerBusy) return;
+
+    multiplayerBusy = true;
+
+    const roomRef = doc(db, 'rooms', multiplayerRoom.code);
+    const moveFen = chess.fen();
+    const movePgn = chess.pgn();
+    const nextTurn = chess.turn();
+
+    try {
+      await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(roomRef);
+
+        if (!snapshot.exists()) throw new Error('Room not found.');
+
+        const data = snapshot.data();
+
+        if (data.status !== 'active') {
+          throw new Error('The room is not active.');
+        }
+
+        const expectedUid =
+          data.turn === 'w' ? data.whiteUid : data.blackUid;
+
+        if (expectedUid !== multiplayerRoom.uid) {
+          throw new Error('It is not your turn.');
+        }
+
+        if (data.fen !== chessBeforeMoveFen) {
+          throw new Error('Board changed. Please try again.');
+        }
+
+        transaction.update(roomRef, {
+          fen: moveFen,
+          pgn: movePgn,
+          turn: nextTurn,
+          status: chess.isGameOver() ? 'finished' : 'active',
+          lastMove: `${move.from}${move.to}`,
+          updatedAt: serverTimestamp()
+        });
+      });
+    } catch (error) {
+      console.error('Move sync error:', error);
+      setRoomMessage('Move sync failed: ' + error.message);
+      await refreshRoom();
+    } finally {
+      multiplayerBusy = false;
+    }
+  }
+
+  async function refreshRoom() {
+    if (!multiplayerRoom) return;
+
+    try {
+      const snapshot = await getDoc(
+        doc(db, 'rooms', multiplayerRoom.code)
+      );
+
+      if (snapshot.exists()) renderRemotePosition(snapshot.data());
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  $('#create-room-btn').addEventListener('click', createRoom);
+  $('#join-room-btn').addEventListener('click', joinRoom);
+
+  $('#copy-room-btn').addEventListener('click', async () => {
+    if (!multiplayerRoom) return;
+
+    try {
+      await navigator.clipboard.writeText(multiplayerRoom.code);
+      setRoomMessage('Room code copied! Send it to your friend.');
+    } catch {
+      setRoomMessage('Copy failed. Copy the room code manually.');
+    }
+  });
 
   async function makeAIMove() {
     if (
@@ -391,7 +675,7 @@ export function mountChessGame(container) {
         Number(levelSelect.value)
       );
 
-      if (requestId !== aiRequestId) return;
+      if (requestId !== aiRequestId || destroyed) return;
 
       if (
         gameMode !== 'computer' ||
@@ -399,9 +683,7 @@ export function mountChessGame(container) {
         chess.isGameOver()
       ) return;
 
-      if (!bestMove || bestMove === '(none)' || bestMove === '0000') {
-        return;
-      }
+      if (!bestMove || bestMove === '(none)' || bestMove === '0000') return;
 
       const move = chess.move({
         from: bestMove.substring(0, 2),
@@ -417,7 +699,6 @@ export function mountChessGame(container) {
       }
     } catch (error) {
       console.error('Stockfish error:', error);
-
       if (requestId === aiRequestId) {
         statusElement.textContent = 'AI ERROR - CHECK ENGINE FILES';
       }
@@ -429,23 +710,31 @@ export function mountChessGame(container) {
     }
   }
 
+  let chessBeforeMoveFen = chess.fen();
+
   function handleSquareClick(square) {
-    if (chess.isGameOver() || aiThinking) return;
+    if (chess.isGameOver() || aiThinking || multiplayerBusy) return;
 
     if (gameMode === 'computer' && chess.turn() !== playerColor) return;
+
+    if (gameMode === 'online') {
+      if (!multiplayerRoom) return;
+      if (chess.turn() !== playerColor) return;
+    }
 
     const piece = chess.get(square);
     let moveWasPlayed = false;
 
-    if (
-      selectedSquare &&
-      legalMoves.some(move => move.to === square)
-    ) {
+    if (selectedSquare && legalMoves.some(move => move.to === square)) {
+      chessBeforeMoveFen = chess.fen();
+
       const move = chess.move({
         from: selectedSquare,
         to: square,
         promotion: 'q'
       });
+
+      if (!move) return;
 
       playMoveSound(move, chess);
 
@@ -454,19 +743,17 @@ export function mountChessGame(container) {
       moveWasPlayed = true;
 
       renderBoard(getAnimationMoves(move));
+
+      if (gameMode === 'online') {
+        submitOnlineMove(move);
+      }
     } else if (piece && piece.color === chess.turn()) {
       selectedSquare = square;
-
-      legalMoves = chess.moves({
-        square,
-        verbose: true
-      });
-
+      legalMoves = chess.moves({ square, verbose: true });
       renderBoard();
     } else {
       selectedSquare = null;
       legalMoves = [];
-
       renderBoard();
     }
 
@@ -480,28 +767,25 @@ export function mountChessGame(container) {
   modeSelect.addEventListener('change', () => {
     aiRequestId++;
     stopEngine();
+    leaveOnlineRoom();
 
     gameMode = modeSelect.value;
     playerColor = colorSelect.value;
     aiThinking = false;
+
+    onlinePanel.style.display = gameMode === 'online' ? 'block' : 'none';
+    colorSelect.disabled = gameMode === 'online';
+    $('#undo-btn').disabled = gameMode === 'online';
 
     chess.reset();
     selectedSquare = null;
     legalMoves = [];
 
     applyBoardOrientation();
-
-    threeBoard.resetBoard(
-      chess.board(),
-      selectedSquare,
-      legalMoves
-    );
-
+    threeBoard.resetBoard(chess.board(), selectedSquare, legalMoves);
     updateStatus();
 
-    if (gameMode === 'computer' && playerColor === 'b') {
-      makeAIMove();
-    }
+    if (gameMode === 'computer' && playerColor === 'b') makeAIMove();
   });
 
   colorSelect.addEventListener('change', () => {
@@ -518,22 +802,18 @@ export function mountChessGame(container) {
     legalMoves = [];
 
     applyBoardOrientation();
-
-    threeBoard.resetBoard(
-      chess.board(),
-      selectedSquare,
-      legalMoves
-    );
-
+    threeBoard.resetBoard(chess.board(), selectedSquare, legalMoves);
     updateStatus();
 
-    if (playerColor === 'b') {
-      makeAIMove();
-    }
+    if (playerColor === 'b') makeAIMove();
   });
 
   undoButton.addEventListener('click', () => {
-    if (chess.history().length === 0 || aiThinking) return;
+    if (
+      chess.history().length === 0 ||
+      aiThinking ||
+      gameMode === 'online'
+    ) return;
 
     const undoneMoves = [];
 
@@ -560,7 +840,12 @@ export function mountChessGame(container) {
     updateStatus();
   });
 
-  container.querySelector('#restart-btn').addEventListener('click', () => {
+  $('#restart-btn').addEventListener('click', async () => {
+    if (gameMode === 'online') {
+      setRoomMessage('Online restart is not available yet. Create a new room.');
+      return;
+    }
+
     aiRequestId++;
     stopEngine();
 
@@ -569,22 +854,23 @@ export function mountChessGame(container) {
     legalMoves = [];
     aiThinking = false;
 
-    threeBoard.resetBoard(
-      chess.board(),
-      selectedSquare,
-      legalMoves
-    );
-
+    threeBoard.resetBoard(chess.board(), selectedSquare, legalMoves);
     updateStatus();
 
-    if (gameMode === 'computer' && playerColor === 'b') {
-      makeAIMove();
-    }
+    if (gameMode === 'computer' && playerColor === 'b') makeAIMove();
   });
 
-  // Initial board setup
   threeBoard.setViewMode('3d');
   applyBoardOrientation();
   renderBoard();
   updateStatus();
+
+  return {
+    destroy() {
+      destroyed = true;
+      aiRequestId++;
+      stopEngine();
+      leaveOnlineRoom();
+    }
+  };
 }
