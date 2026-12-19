@@ -2,11 +2,9 @@
 import { Chess } from 'chess.js';
 import { create3DBoard } from './threeBoard.js';
 import { getBestMove, stopEngine } from './engine.js';
-
 import { authenticateUser, db } from './firebase.js';
 
 import {
-  collection,
   doc,
   getDoc,
   onSnapshot,
@@ -31,6 +29,9 @@ let multiplayerUnsubscribe = null;
 let multiplayerBusy = false;
 let destroyed = false;
 
+let resultShown = false;
+let chessBeforeMoveFen = chess.fen();
+
 function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.12) {
   if (!soundEnabled) return;
 
@@ -39,7 +40,6 @@ function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.12) {
     if (!AudioContextClass) return;
 
     if (!audioContext) audioContext = new AudioContextClass();
-
     if (audioContext.state === 'suspended') audioContext.resume();
 
     const oscillator = audioContext.createOscillator();
@@ -48,10 +48,7 @@ function playTone(frequency, duration = 0.12, type = 'sine', volume = 0.12) {
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
     gain.gain.setValueAtTime(volume, audioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(
-      0.001,
-      audioContext.currentTime + duration
-    );
+    gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
 
     oscillator.connect(gain);
     gain.connect(audioContext.destination);
@@ -95,6 +92,8 @@ export function mountChessGame(container) {
   aiThinking = false;
   multiplayerRoom = null;
   multiplayerBusy = false;
+  resultShown = false;
+  chessBeforeMoveFen = chess.fen();
   aiRequestId++;
 
   container.innerHTML = `
@@ -192,6 +191,17 @@ export function mountChessGame(container) {
         <div id="move-history">No moves yet</div>
       </div>
     </div>
+
+    <div id="chess-result" class="chess-result" hidden>
+      <div class="chess-result-card">
+        <div id="result-icon" class="result-icon">🏆</div>
+        <p class="result-eyebrow">CHESSVERSE / GAME OVER</p>
+        <h2 id="result-title">YOU WON!</h2>
+        <p id="result-message">Victory belongs to you.</p>
+        <button id="result-play-again">PLAY AGAIN</button>
+        <button id="result-close">CLOSE</button>
+      </div>
+    </div>
   `;
 
   const $ = selector => container.querySelector(selector);
@@ -215,7 +225,13 @@ export function mountChessGame(container) {
   const roomInfo = $('#room-info');
   const roomCodeDisplay = $('#room-code-display');
 
+  const resultOverlay = $('#chess-result');
+  const resultTitle = $('#result-title');
+  const resultMessage = $('#result-message');
+  const resultIcon = $('#result-icon');
+
   let orientationLocked = false;
+  let confettiFrame = null;
 
   function setRoomMessage(message) {
     roomInfo.textContent = message;
@@ -236,14 +252,97 @@ export function mountChessGame(container) {
     $('#copy-room-btn').style.display = 'none';
   }
 
+  function stopConfetti() {
+    if (confettiFrame !== null) {
+      cancelAnimationFrame(confettiFrame);
+      confettiFrame = null;
+    }
+
+    container.querySelectorAll('.chess-confetti').forEach(element => element.remove());
+  }
+
+  function launchConfetti() {
+    stopConfetti();
+
+    const colors = ['#d5a84f', '#f5e1a4', '#ffffff', '#68d391', '#e879f9', '#60a5fa'];
+
+    for (let i = 0; i < 100; i++) {
+      const particle = document.createElement('span');
+      particle.className = 'chess-confetti';
+      particle.style.left = `${Math.random() * 100}%`;
+      particle.style.background = colors[Math.floor(Math.random() * colors.length)];
+      particle.style.setProperty('--fall-duration', `${2.5 + Math.random() * 3}s`);
+      particle.style.setProperty('--fall-delay', `${Math.random() * 1.5}s`);
+      particle.style.setProperty('--spin', `${Math.random() * 900 - 450}deg`);
+      container.appendChild(particle);
+    }
+
+    const started = performance.now();
+
+    function animateConfetti(now) {
+      if (destroyed || now - started > 6500) {
+        stopConfetti();
+        return;
+      }
+
+      confettiFrame = requestAnimationFrame(animateConfetti);
+    }
+
+    confettiFrame = requestAnimationFrame(animateConfetti);
+  }
+
+  function hideResult() {
+    resultOverlay.hidden = true;
+    stopConfetti();
+  }
+
+  function showResult() {
+    if (!chess.isGameOver() || resultShown) return;
+
+    resultShown = true;
+
+    let title;
+    let message;
+    let icon;
+    let won = false;
+
+    if (chess.isDraw()) {
+      title = "IT'S A DRAW!";
+      message = 'A well-fought game. Neither side wins.';
+      icon = '🤝';
+    } else {
+      const winnerColor = chess.turn() === 'w' ? 'b' : 'w';
+
+      if (gameMode === 'online' || gameMode === 'computer') {
+        won = winnerColor === playerColor;
+        title = won ? 'YOU WON!' : 'YOU LOST!';
+      } else {
+        title = `${winnerColor === 'w' ? 'WHITE' : 'BLACK'} WINS!`;
+      }
+
+      message = chess.isCheckmate()
+        ? 'CHECKMATE! The game is over.'
+        : 'The game is over.';
+
+      icon = won ? '🏆' : '♟';
+    }
+
+    resultTitle.textContent = title;
+    resultMessage.textContent = message;
+    resultIcon.textContent = icon;
+
+    resultOverlay.hidden = false;
+
+    if (won) launchConfetti();
+    else stopConfetti();
+  }
+
   soundEnabled = true;
   soundButton.textContent = '🔊 SOUND ON';
 
   soundButton.addEventListener('click', () => {
     soundEnabled = !soundEnabled;
-    soundButton.textContent = soundEnabled
-      ? '🔊 SOUND ON'
-      : '🔇 SOUND OFF';
+    soundButton.textContent = soundEnabled ? '🔊 SOUND ON' : '🔇 SOUND OFF';
 
     if (soundEnabled && audioContext?.state === 'suspended') {
       audioContext.resume();
@@ -260,20 +359,18 @@ export function mountChessGame(container) {
 
   const threeBoard = create3DBoard(threeContainer, handleSquareClick);
 
-  function applyBoardOrientation(manual = false) {
+  function applyBoardOrientation() {
     const choice = orientationSelect.value;
 
     if (choice === 'auto') {
-      if (orientationLocked && !manual) return;
+      if (orientationLocked) return;
 
       const automaticColor =
         gameMode === 'computer' || gameMode === 'online'
           ? playerColor
           : 'w';
 
-      threeBoard.setOrientation(
-        automaticColor === 'b' ? 'black' : 'white'
-      );
+      threeBoard.setOrientation(automaticColor === 'b' ? 'black' : 'white');
       return;
     }
 
@@ -285,9 +382,7 @@ export function mountChessGame(container) {
     renderBoard();
   });
 
-  orientationSelect.addEventListener('change', () => {
-    applyBoardOrientation(true);
-  });
+  orientationSelect.addEventListener('change', applyBoardOrientation);
 
   orientationLock.addEventListener('change', () => {
     orientationLocked = orientationLock.checked;
@@ -393,6 +488,8 @@ export function mountChessGame(container) {
 
     undoButton.disabled =
       history.length === 0 || aiThinking || gameMode === 'online';
+
+    if (chess.isGameOver()) showResult();
   }
 
   function renderRemotePosition(data) {
@@ -573,7 +670,7 @@ export function mountChessGame(container) {
     }
   }
 
-  async function submitOnlineMove(move) {
+  async function submitOnlineMove() {
     if (!multiplayerRoom || multiplayerBusy) return;
 
     multiplayerBusy = true;
@@ -611,7 +708,7 @@ export function mountChessGame(container) {
           pgn: movePgn,
           turn: nextTurn,
           status: chess.isGameOver() ? 'finished' : 'active',
-          lastMove: `${move.from}${move.to}`,
+          lastMove: movePgn.split(' ').slice(-1)[0] || null,
           updatedAt: serverTimestamp()
         });
       });
@@ -628,10 +725,7 @@ export function mountChessGame(container) {
     if (!multiplayerRoom) return;
 
     try {
-      const snapshot = await getDoc(
-        doc(db, 'rooms', multiplayerRoom.code)
-      );
-
+      const snapshot = await getDoc(doc(db, 'rooms', multiplayerRoom.code));
       if (snapshot.exists()) renderRemotePosition(snapshot.data());
     } catch (error) {
       console.error(error);
@@ -670,10 +764,7 @@ export function mountChessGame(container) {
     updateStatus();
 
     try {
-      const bestMove = await getBestMove(
-        chess.fen(),
-        Number(levelSelect.value)
-      );
+      const bestMove = await getBestMove(chess.fen(), Number(levelSelect.value));
 
       if (requestId !== aiRequestId || destroyed) return;
 
@@ -699,6 +790,7 @@ export function mountChessGame(container) {
       }
     } catch (error) {
       console.error('Stockfish error:', error);
+
       if (requestId === aiRequestId) {
         statusElement.textContent = 'AI ERROR - CHECK ENGINE FILES';
       }
@@ -710,16 +802,13 @@ export function mountChessGame(container) {
     }
   }
 
-  let chessBeforeMoveFen = chess.fen();
-
   function handleSquareClick(square) {
     if (chess.isGameOver() || aiThinking || multiplayerBusy) return;
 
     if (gameMode === 'computer' && chess.turn() !== playerColor) return;
 
     if (gameMode === 'online') {
-      if (!multiplayerRoom) return;
-      if (chess.turn() !== playerColor) return;
+      if (!multiplayerRoom || chess.turn() !== playerColor) return;
     }
 
     const piece = chess.get(square);
@@ -744,9 +833,7 @@ export function mountChessGame(container) {
 
       renderBoard(getAnimationMoves(move));
 
-      if (gameMode === 'online') {
-        submitOnlineMove(move);
-      }
+      if (gameMode === 'online') submitOnlineMove();
     } else if (piece && piece.color === chess.turn()) {
       selectedSquare = square;
       legalMoves = chess.moves({ square, verbose: true });
@@ -759,7 +846,26 @@ export function mountChessGame(container) {
 
     updateStatus();
 
-    if (moveWasPlayed && gameMode === 'computer') {
+    if (moveWasPlayed && gameMode === 'computer') makeAIMove();
+  }
+
+  function resetLocalGame() {
+    aiRequestId++;
+    stopEngine();
+
+    chess.reset();
+    selectedSquare = null;
+    legalMoves = [];
+    aiThinking = false;
+    resultShown = false;
+    chessBeforeMoveFen = chess.fen();
+
+    hideResult();
+    threeBoard.resetBoard(chess.board(), selectedSquare, legalMoves);
+    applyBoardOrientation();
+    updateStatus();
+
+    if (gameMode === 'computer' && playerColor === 'b') {
       makeAIMove();
     }
   }
@@ -772,6 +878,10 @@ export function mountChessGame(container) {
     gameMode = modeSelect.value;
     playerColor = colorSelect.value;
     aiThinking = false;
+    resultShown = false;
+    chessBeforeMoveFen = chess.fen();
+
+    hideResult();
 
     onlinePanel.style.display = gameMode === 'online' ? 'block' : 'none';
     colorSelect.disabled = gameMode === 'online';
@@ -791,21 +901,8 @@ export function mountChessGame(container) {
   colorSelect.addEventListener('change', () => {
     if (gameMode !== 'computer') return;
 
-    aiRequestId++;
-    stopEngine();
-
     playerColor = colorSelect.value;
-    aiThinking = false;
-
-    chess.reset();
-    selectedSquare = null;
-    legalMoves = [];
-
-    applyBoardOrientation();
-    threeBoard.resetBoard(chess.board(), selectedSquare, legalMoves);
-    updateStatus();
-
-    if (playerColor === 'b') makeAIMove();
+    resetLocalGame();
   });
 
   undoButton.addEventListener('click', () => {
@@ -831,6 +928,10 @@ export function mountChessGame(container) {
 
     selectedSquare = null;
     legalMoves = [];
+    resultShown = false;
+    hideResult();
+
+    chessBeforeMoveFen = chess.fen();
 
     const animations = undoneMoves.flatMap(move =>
       getAnimationMoves(move, true)
@@ -840,25 +941,25 @@ export function mountChessGame(container) {
     updateStatus();
   });
 
-  $('#restart-btn').addEventListener('click', async () => {
+  $('#restart-btn').addEventListener('click', () => {
     if (gameMode === 'online') {
       setRoomMessage('Online restart is not available yet. Create a new room.');
       return;
     }
 
-    aiRequestId++;
-    stopEngine();
-
-    chess.reset();
-    selectedSquare = null;
-    legalMoves = [];
-    aiThinking = false;
-
-    threeBoard.resetBoard(chess.board(), selectedSquare, legalMoves);
-    updateStatus();
-
-    if (gameMode === 'computer' && playerColor === 'b') makeAIMove();
+    resetLocalGame();
   });
+
+  $('#result-play-again').addEventListener('click', () => {
+    if (gameMode === 'online') {
+      setRoomMessage('Create a new room to play another online match.');
+      return;
+    }
+
+    resetLocalGame();
+  });
+
+  $('#result-close').addEventListener('click', hideResult);
 
   threeBoard.setViewMode('3d');
   applyBoardOrientation();
@@ -871,6 +972,8 @@ export function mountChessGame(container) {
       aiRequestId++;
       stopEngine();
       leaveOnlineRoom();
+      stopConfetti();
+      threeBoard.destroy?.();
     }
   };
 }
